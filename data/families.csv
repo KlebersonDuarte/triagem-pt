@@ -1,0 +1,101 @@
+family_id,label,text_a,text_b
+billing-01,billing,A mesma compra apareceu duas vezes na fatura.,Duplicaram a cobrança da minha compra no cartão.
+billing-02,billing,O boleto venceu antes de chegar. Preciso da segunda via.,Podem reemitir meu boleto com uma data válida?
+billing-03,billing,O desconto prometido não entrou na conta.,A fatura veio cheia mesmo com o cupom aplicado.
+billing-04,billing,Paguei ontem e a dívida continua em aberto.,Meu pagamento ainda não foi reconhecido.
+billing-05,billing,Cobraram juros mesmo pagando em dia.,Retirem os encargos de atraso da fatura pois paguei no prazo.
+billing-06,billing,Cadê o estorno da devolução?,Devolvi o produto e o dinheiro ainda não voltou.
+billing-07,billing,Pedi para parcelar mas cobraram tudo de uma vez.,A compra foi lançada à vista em vez de parcelada.
+billing-08,billing,A mensalidade aumentou sem aviso. Quero entender o valor.,Por que minha fatura ficou mais cara este mês?
+billing-09,billing,O frete era grátis e entrou na cobrança.,Descontem o valor do envio que deveria ser gratuito.
+billing-10,billing,Preciso do comprovante do pagamento da última conta.,Não recebi o recibo da mensalidade paga.
+billing-11,billing,Continuo recebendo cobranças depois de encerrar o plano.,Já cancelei e a mensalidade segue vindo na fatura.
+billing-12,billing,O pagamento no cartão foi recusado mesmo com limite.,Não consigo pagar porque o cartão é rejeitado na loja.
+billing-13,billing,Meu saldo de créditos não foi abatido na compra.,A cobrança ignorou o crédito disponível na carteira.
+billing-14,billing,O valor do boleto está diferente do combinado no contrato.,A quantia cobrada não bate com o contrato.
+billing-15,billing,A taxa de instalação não estava no orçamento. Revejam a conta.,Contestação da cobrança extra pela instalação.
+billing-16,billing,Paguei por Pix e o valor saiu mas o pedido consta como não pago.,O Pix foi debitado e a loja não confirmou o pagamento.
+billing-17,billing,Quero mudar o dia de vencimento da fatura.,A data da cobrança mensal precisa mudar.
+billing-18,billing,A nota fiscal saiu com um valor errado. Preciso de correção.,Corrijam o total informado no documento fiscal.
+billing-19,billing,O reembolso foi parcial e falta uma parte do dinheiro.,Recebi de volta menos do que paguei. Quero a diferença.
+billing-20,billing,O acordo de pagamento não aparece na fatura.,Renegociei a dívida e continuam cobrando o valor antigo.
+delivery-01,delivery,O prazo de entrega passou e sigo sem receber.,Minha encomenda está atrasada há dias.
+delivery-02,delivery,O rastreio diz entregue mas ninguém recebeu aqui.,Deram baixa na entrega e o pacote não chegou.
+delivery-03,delivery,O código de rastreamento não é reconhecido.,A transportadora diz que o código de rastreio é inválido.
+delivery-04,delivery,Minha encomenda foi parar em outra cidade.,O pacote seguiu para o município errado.
+delivery-05,delivery,Preciso corrigir o endereço antes do envio.,Coloquei o destino errado. Como altero a entrega?
+delivery-06,delivery,Faltou um item dentro da caixa.,Recebi só parte do pedido. Quando mandam o restante?
+delivery-07,delivery,Mandaram o produto errado.,Chegou um item diferente do que comprei.
+delivery-08,delivery,O entregador informou ausência mas fiquei em casa.,Consta tentativa de entrega sem ninguém ter vindo aqui.
+delivery-09,delivery,O rastreamento está parado desde a semana passada.,Não há atualização sobre o trajeto da encomenda.
+delivery-10,delivery,Agendaram a entrega para um dia em que não posso receber.,Preciso remarcar a visita da transportadora.
+delivery-11,delivery,Meu pedido voltou para o remetente. Quero o reenvio.,A encomenda foi devolvida à loja antes de chegar até mim.
+delivery-12,delivery,O pacote ficou retido no centro de distribuição.,Minha compra não sai do depósito da transportadora.
+delivery-13,delivery,A loja aprovou a compra mas ainda nem despachou.,Quando vão postar meu pedido? Ainda está em preparação.
+delivery-14,delivery,O entregador deixou a caixa na rua sem autorização.,Largaram minha encomenda do lado de fora do portão.
+delivery-15,delivery,Fui retirar o pedido e ele não estava no balcão.,O ponto de retirada não encontrou meu pacote.
+delivery-16,delivery,O pedido chegou no tamanho diferente do solicitado.,Mandaram a numeração errada na entrega.
+delivery-17,delivery,Pedi entrega expressa e enviaram pela modalidade comum.,Despacharam pelo envio normal apesar do prazo expresso.
+delivery-18,delivery,A transportadora perdeu a encomenda. Preciso de outra remessa.,Meu pedido foi extraviado durante o transporte.
+delivery-19,delivery,A coleta da devolução não aconteceu na data marcada.,Ninguém veio buscar a caixa para devolver à loja.
+delivery-20,delivery,Não recebi o código para liberar a retirada do pacote.,O armário de entrega exige uma senha que não foi enviada.
+defect-01,defect,O celular novo não liga.,O telefone não dá sinal de vida nem ao apertar o botão.
+defect-02,defect,A tela chegou trincada.,Abri a caixa e o visor estava rachado.
+defect-03,defect,O fone só toca de um lado.,Um dos lados do meu fone ficou mudo.
+defect-04,defect,A bateria descarrega em minutos.,O aparelho não segura carga mesmo depois de carregar a noite toda.
+defect-05,defect,A cafeteira está vazando água por baixo.,A base da máquina de café deixa escapar água.
+defect-06,defect,O motor do ventilador faz um barulho estranho.,O ventilador começou a ranger quando gira.
+defect-07,defect,A imagem do monitor fica piscando.,Meu monitor apresenta falhas intermitentes na tela.
+defect-08,defect,O carregador esquenta demais durante o uso.,O adaptador de energia apresenta superaquecimento.
+defect-09,defect,A cadeira veio com uma perna torta.,O pé da cadeira está empenado e ela fica bamba.
+defect-10,defect,A geladeira parou de gelar.,Os alimentos ficam quentes mesmo com o refrigerador ligado.
+defect-11,defect,O zíper da mochila travou no primeiro uso.,O fecho da mochila veio com defeito e não abre.
+defect-12,defect,A costura da camiseta se desfez na primeira lavagem.,A camisa descosturou logo depois de lavar.
+defect-13,defect,A impressora está manchando o papel.,As folhas saem com borrões de tinta na impressão.
+defect-14,defect,Algumas teclas do teclado não respondem.,Meu teclado falha quando digito certas letras.
+defect-15,defect,O aparelho reinicia sozinho várias vezes.,O equipamento desliga e volta a ligar sem eu tocar nele.
+defect-16,defect,A tampa do pote não veda.,O recipiente deixa o líquido escapar pela tampa fechada.
+defect-17,defect,A lente da câmera veio riscada.,Notei arranhões no vidro da câmera nova.
+defect-18,defect,A luz da luminária não acende.,Mesmo na tomada a luminária continua apagada.
+defect-19,defect,O relógio atrasa mesmo com pilha nova.,Meu relógio perde vários minutos por dia.
+defect-20,defect,A roda da mala quebrou no primeiro passeio.,Uma rodinha soltou da bagagem logo no primeiro uso.
+access-01,access,Esqueci a senha e não consigo entrar.,Preciso recuperar a senha de acesso que esqueci.
+access-02,access,O código de verificação por SMS não chega.,Não recebo a mensagem para confirmar o login.
+access-03,access,Minha conta foi bloqueada após várias tentativas.,Errei a senha muitas vezes e preciso desbloquear o acesso.
+access-04,access,O aplicativo fecha a sessão assim que entro.,Faço login e sou desconectado logo em seguida.
+access-05,access,O link de redefinição de senha já chega vencido.,A página diz que o prazo para trocar a senha expirou.
+access-06,access,Troquei de celular e perdi o acesso ao autenticador.,Não consigo fazer a verificação em duas etapas no aparelho novo.
+access-07,access,O site não reconhece minha senha correta.,Mesmo digitando a senha certa o login é recusado.
+access-08,access,Meu usuário aparece como inexistente na tela de entrada.,O portal não encontra meu cadastro para entrar.
+access-09,access,Não consigo acessar a área de assinantes mesmo com plano ativo.,A página exclusiva pede uma permissão que eu já deveria ter.
+access-10,access,O reconhecimento facial falha ao entrar no aplicativo.,A validação do rosto não libera meu acesso.
+access-11,access,Meu antigo e-mail de login foi desativado. Preciso alterar.,Quero trocar o endereço de acesso porque perdi a caixa de correio.
+access-12,access,A conta está suspensa e preciso saber como reativar.,O sistema informa suspensão do meu perfil ao tentar entrar.
+access-13,access,O botão de entrar não faz nada.,A tela de login fica parada quando clico em acessar.
+access-14,access,Meu cadastro não foi ativado porque não recebi o e-mail.,Falta a mensagem de ativação da conta para o primeiro acesso.
+access-15,access,O login com a conta externa volta à página inicial sem entrar.,Não consigo autenticar pelo provedor de identidade.
+access-16,access,A verificação de segurança fica pedindo as mesmas imagens.,Não passo do desafio de segurança na tela de login.
+access-17,access,Meu perfil de administrador perdeu as permissões.,Não tenho mais acesso ao painel de administração.
+access-18,access,A leitura da digital não permite entrar na conta.,O login por impressão digital deixou de funcionar.
+access-19,access,O portal exige trocar a senha e não aceita nenhuma nova.,Estou preso na alteração obrigatória da senha de acesso.
+access-20,access,Aparece sessão ativa em outro dispositivo e não consigo entrar.,Preciso encerrar o login anterior para acessar neste aparelho.
+cancellation-01,cancellation,Quero cancelar o pedido antes que seja enviado.,Ainda não despacharam a compra e quero desistir dela.
+cancellation-02,cancellation,Desativem a renovação automática da assinatura.,Não quero renovar o plano no próximo período.
+cancellation-03,cancellation,Quero encerrar minha conta de forma definitiva.,Solicito a exclusão permanente do meu cadastro.
+cancellation-04,cancellation,Preciso cancelar a reserva que fiz ontem.,Não vou mais viajar e quero desfazer a reserva.
+cancellation-05,cancellation,Quero sair do teste grátis antes que comece a cobrança.,Encerrem meu período de avaliação gratuita.
+cancellation-06,cancellation,O botão de cancelamento não funciona. Cancelem por aqui.,Não consigo finalizar o cancelamento pelo site e quero encerrar.
+cancellation-07,cancellation,Quero retirar o pacote adicional mantendo o plano principal.,Cancelem somente o serviço extra contratado.
+cancellation-08,cancellation,Solicitei o cancelamento e meu plano continua ativo.,Ainda não encerraram o serviço que pedi para cancelar.
+cancellation-09,cancellation,Preciso da confirmação de cancelamento da assinatura.,Mandem um comprovante de que o plano foi encerrado.
+cancellation-10,cancellation,Quero cancelar só um dos itens da compra.,Retirem um produto do pedido e mantenham os outros.
+cancellation-11,cancellation,Preciso encerrar o contrato porque estou de mudança.,Vou mudar de cidade e não quero continuar com o serviço.
+cancellation-12,cancellation,Quero cancelar o agendamento da instalação.,Desmarquem a instalação pois não vou mais contratar.
+cancellation-13,cancellation,Não aceito o reajuste e quero cancelar a assinatura.,Depois do aumento decidi encerrar o plano.
+cancellation-14,cancellation,Cancelem a compra que fiz por engano.,Confirmei o pedido sem querer e preciso desfazer.
+cancellation-15,cancellation,Quero desistir da matrícula no curso.,Solicito o cancelamento da minha inscrição nas aulas.
+cancellation-16,cancellation,Quero encerrar o seguro vinculado ao produto.,Não tenho interesse em manter a apólice. Podem cancelar?
+cancellation-17,cancellation,Quero cancelar a linha que não uso mais.,Solicito o encerramento do serviço de telefonia sem uso.
+cancellation-18,cancellation,Quero cancelar minha participação no clube de benefícios.,Retirem minha adesão ao programa de vantagens.
+cancellation-19,cancellation,Preciso cancelar a encomenda por causa do atraso.,O prazo já passou e agora quero desistir do pedido.
+cancellation-20,cancellation,Quero encerrar a assinatura no fim do ciclo já pago.,Programem o cancelamento para o último dia do período vigente.
