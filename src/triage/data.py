@@ -17,6 +17,7 @@ from triage.labels import ComplaintLabel
 
 SEED = 42
 VERSION = 1
+DATASET_CHECKSUM = "d80a9e0fa90fa9ca81fb0cae8c8c8600fc6d643829b4858ba07250da80037d2d"
 SPLITS = ("train", "validation", "test")
 SOURCE = Path("data/families.csv")
 OUTPUT = Path("data/processed")
