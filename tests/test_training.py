@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 from mlflow import MlflowClient
 
-from triage.data import OUTPUT, SOURCE, build, prepare
+from triage.data import DATASET_CHECKSUM, OUTPUT, SOURCE, build, prepare
 from triage.train import EXPERIMENT, compare
 from triage.training import LABELS, candidates, evaluate, load_splits, select_candidate
 
@@ -30,6 +30,15 @@ def test_metrics_include_missing_predictions():
 def test_rejects_modified_training_data(data_dir):
     (data_dir / "train.parquet").write_bytes(b"")
     with pytest.raises(ValueError, match="Hash"):
+        load_splits(data_dir)
+
+
+def test_rejects_unknown_dataset(data_dir):
+    path = data_dir / "manifest.json"
+    info = json.loads(path.read_text(encoding="utf-8"))
+    info["checksum"] = "0" * 64
+    path.write_text(json.dumps(info), encoding="utf-8")
+    with pytest.raises(ValueError, match="checksum"):
         load_splits(data_dir)
 
 
@@ -84,11 +93,18 @@ def test_local_comparison_without_holdout(tmp_path, data_dir, monkeypatch):
         for run in runs:
             assert run.info.status == "FINISHED"
             assert run.data.tags["reload"] == "verified"
+            assert run.data.tags["pyfunc_reload"] == "verified"
+            assert run.data.tags["dataset_checksum"] == DATASET_CHECKSUM
+            assert run.data.tags["evaluation_split"] == "validation"
             assert run.data.metrics["f1_macro"] == scores[run.info.run_name]
             assert run.data.params["features"] == "text"
             assert run.data.tags["git_commit"] == "test"
             assert run.data.tags["git_dirty"] == "false"
-            assert len(client.get_metric_history(run.info.run_id, "fold_f1_macro")) == 5
+            folds = client.get_metric_history(run.info.run_id, "fold_f1_macro")
+            assert {fold.step for fold in folds} == set(range(1, 6))
+            assert run.data.metrics["cv_f1_mean"] == pytest.approx(
+                sum(fold.value for fold in folds) / 5
+            )
             assert {"confusion_matrix.png", "confusion_matrix.json"} <= {
                 item.path for item in client.list_artifacts(run.info.run_id)
             }

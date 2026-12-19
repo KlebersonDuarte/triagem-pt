@@ -61,7 +61,9 @@ def train_one(name, model, train, validation, tags):
         scores = cross_validate_families(model, train)
         for fold, score in enumerate(scores, start=1):
             mlflow.log_metric("fold_f1_macro", float(score), step=fold)
-        mlflow.log_metrics({"cv_f1_mean": scores.mean(), "cv_f1_std": scores.std()})
+        mlflow.log_metrics(
+            {"cv_f1_mean": float(scores.mean()), "cv_f1_std": float(scores.std())}
+        )
         start = perf_counter()
         model.fit(train["text"], train["label"])
         elapsed = perf_counter() - start
@@ -72,8 +74,9 @@ def train_one(name, model, train, validation, tags):
         saved = mlflow.sklearn.log_model(
             model,
             name=name,
+            # O TF-IDF exige um vetor de textos. Uma assinatura tabular gera colunas.
             signature=mlflow.models.infer_signature(
-                validation["text"].tolist(), predicted.tolist()
+                train["text"].to_numpy(dtype=str), train["label"].to_numpy(dtype=str)
             ),
             serialization_format="skops",
             pip_requirements=mlflow.sklearn.get_default_pip_requirements(
@@ -81,8 +84,11 @@ def train_one(name, model, train, validation, tags):
             ),
         )
         restored = mlflow.sklearn.load_model(saved.model_uri)
+        generic = mlflow.pyfunc.load_model(saved.model_uri)
+        batch = validation["text"].to_numpy(dtype=str)
         if (
             not np.array_equal(restored.predict(validation["text"]), predicted)
+            or not np.array_equal(generic.predict(batch), predicted)
             or not np.array_equal(model.classes_, restored.classes_)
             or not np.allclose(
                 model.predict_proba(validation["text"]),
@@ -90,7 +96,13 @@ def train_one(name, model, train, validation, tags):
             )
         ):
             raise RuntimeError("As previsões mudaram após recarregar o modelo.")
-        mlflow.set_tags({"reload": "verified", "model_uri": saved.model_uri})
+        mlflow.set_tags(
+            {
+                "reload": "verified",
+                "pyfunc_reload": "verified",
+                "model_uri": saved.model_uri,
+            }
+        )
         print(
             f"{name} | F1 macro {metrics['f1_macro']:.4f} | "
             f"acurácia {metrics['accuracy']:.4f} | {run.info.run_id}",
