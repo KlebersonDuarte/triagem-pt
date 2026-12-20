@@ -1,75 +1,99 @@
 # TriagemPT
 
-Classificador de reclamações em português. O projeto prepara uma base sintética e compara uma referência por frequência com dois modelos de regressão logística usando TF-IDF de palavras ou caracteres. A API está prevista para a próxima etapa.
+Classify a Brazilian Portuguese complaint into one of five topics with a local scikit-learn classifier. The API suggests a label for human review. It always selects a class, even when the request is ambiguous or outside the training domain.
 
-## Reproduzir no PowerShell
+| Label | Meaning |
+| --- | --- |
+| billing | Charges, invoices, payments and refunds |
+| delivery | Shipping, tracking and missing or incorrect items |
+| defect | Damage or malfunction |
+| access | Login, passwords and permissions |
+| cancellation | Ending a service or order |
 
-Na pasta do projeto, com Python e uv disponíveis (instalação inicial do uv com `python -m pip install --user uv==0.14.0`), execute
+## Run locally
 
-```powershell
-python -m uv sync --locked
-python -m uv run --locked ruff check .
-python -m uv run --locked ruff format --check .
-python -m uv run --locked pytest -v
-```
+Use PowerShell in the repository root. Install Docker Desktop with Linux containers and uv 0.14.0. With Python installed, run `python -m pip install --user uv==0.14.0` if needed.
 
-O primeiro comando prepara o Python indicado em .python-version e instala o pacote e as ferramentas em .venv conforme uv.lock. Os dois seguintes verificam o código e a formatação. O último mostra cada teste.
-
-## Experimentar os rótulos
-
-```powershell
-python -m uv run --locked python -c "from triage.labels import ComplaintLabel; print(list(map(str, ComplaintLabel)))"
-```
-
-Os valores em ordem são billing (cobrança), delivery (entrega), defect (defeito), access (acesso) e cancellation (cancelamento). Cada exemplo de treino terá exatamente um rótulo. Veja em tests/test_labels.py como o pytest verifica o vocabulário e rejeita entradas como billing,delivery.
-
-## Preparar os dados
-
-Na raiz do projeto, após sincronizar o ambiente, execute
+If a model is already exported, start Docker Desktop and run `docker compose up -d --build --wait`. Check [health](http://127.0.0.1:8000/health) and [model metadata](http://127.0.0.1:8000/model/info). If you just cloned the project, prepare and export a model first.
 
 ```powershell
-python -m uv run --locked python -m triage.data
-python -m uv run --locked python -m triage.data --check
+python -m uv sync --locked --group api
+.\.venv\Scripts\python.exe -m triage.data
+.\.venv\Scripts\python.exe -m triage.data --check
+.\.venv\Scripts\python.exe -m triage.train
 ```
 
-O primeiro comando recria os três Parquets e o manifesto em `data/processed`. O segundo confere a integridade dos arquivos sem alterá-los. Para experimentar em outra pasta, acrescente `--output data/processed/experimento` aos dois comandos. A opção `--source` aceita outra cópia do CSV no mesmo formato da versão 1.
-
-O [guia de anotação](data/README.md) explica as cinco classes. O scikit-learn sorteia famílias inteiras com semente 42 e mantém a proporção das classes. Assim, duas frases sobre o mesmo caso ficam juntas.
-
-| Arquivo | Famílias | Frases | Por classe | Uso |
-| --- | ---: | ---: | ---: | --- |
-| train.parquet | 70 | 140 | 28 | Ajustar vocabulário e modelo |
-| validation.parquet | 15 | 30 | 6 | Comparar alternativas |
-| test.parquet | 15 | 30 | 6 | Avaliar a versão final |
-
-Para conferir um par de frases de treino por categoria, execute
+Copy the run ID printed next to the best validation candidate. Only export a local, verified classifier from this project. Model files and the database stay outside Git.
 
 ```powershell
-python -m uv run --locked python -c "import pandas as pd; d=pd.read_parquet('data/processed/train.parquet'); print(d.groupby('label').head(2)[['label','text']].to_string(index=False))"
+$runId = Read-Host 'Verified MLflow run ID'
+.\.venv\Scripts\python.exe -m triage.export $runId
+docker compose up -d --build --wait
 ```
 
-Use somente `text` como entrada do classificador e `label` como alvo. Os identificadores servem para auditoria. O manifesto inclui o hash da fonte em UTF-8 com quebras de linha normalizadas, o checksum lógico das amostras, os hashes dos arquivos, as versões das bibliotecas e a data da versão. Os arquivos gerados ficam fora do Git.
+After switching an existing deployment to a new export, run `docker compose restart api`. The server loads the model only at startup. The container runs as a non-root user, with a read-only model directory and port 8000 bound to the local machine. The current configuration is intended for one local user.
 
-## Acompanhar o treino no MLflow
+## Test your own complaint
 
-Use dois terminais PowerShell na raiz do repositório. Se o painel já estiver ativo, pule o primeiro comando. Para iniciar o servidor local, deixe o terminal 1 aberto.
+**Postman**
+
+1. Choose **Import → Files** and select `postman/TriagemPT.postman_collection.json`. The collection already defines `baseUrl`. No environment, API key or account token is required by the API.
+2. Open **TriagemPT → My complaint → Body → raw → JSON**.
+3. Replace the example with a short Brazilian Portuguese complaint. Keep the JSON keys and quotes.
+4. Click **Send** and look for **200 OK**. Try **Examples** for one case per topic or **Invalid requests** for validation failures.
+
+```json
+{"text":"O pedido ainda não chegou"}
+```
+
+The current model returns `delivery` with a score around 0.346 for this example. The score is the largest of five estimates. It is uncalibrated and does not guarantee correctness. The response also includes `model_version` and a unique `request_id`. Use synthetic or anonymized examples. The API does not retain complaint text. Your HTTP client can keep a history.
+
+**Swagger UI**
+
+Open [interactive documentation](http://127.0.0.1:8000/docs), expand **POST /predict**, click **Try it out**, edit the request body, then choose **Execute**. Read **Server response → Response body**. FastAPI supplies this interface. The separate MLflow dashboard tracks training.
+
+**PowerShell**
+
+```powershell
+$body = @{ text = 'Quero cancelar a assinatura' } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/predict -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body))
+```
+
+The API accepts one string of 3 to 5000 characters after trimming. Send a regular JSON body with Content-Length up to 64 KiB. Errors include `code`, `message` and `request_id`. A 422 indicates invalid fields or text. A 503 indicates the model failed to load.
+
+## Reproduce the checks
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\ruff.exe check .
+.\.venv\Scripts\ruff.exe format --check .
+.\.venv\Scripts\python.exe tests/smoke_api.py
+```
+
+The first three checks run independently of Docker. The last one sends the collection examples directly over HTTP to the running API, checks all five labels and validation failures, and measures 100 sequential requests after ten warmups. These examples are regression checks for the selected classifier. They are separate from the reserved evaluation data.
+
+## Data and training
+
+See the [annotation guide](data/README.md). The source has 100 distinct situations with two paraphrases each. The preparation step keeps each family together, checks normalized text hashes and writes a manifest with checksums, library versions and split distributions. The seed is 42. Use `--source` and `--output` for experiments on separate copies. Only the verified version is accepted for training.
+
+| Split | Families | Rows | Rows per label |
+| --- | ---: | ---: | ---: |
+| train | 70 | 140 | 28 |
+| validation | 15 | 30 | 6 |
+| test | 15 | 30 | 6 |
+
+Only text is a model feature. The label is the target. A frequency baseline competes with balanced logistic regression on word or character TF-IDF features. The pipeline relearns vocabulary in each of five group-aware training folds. The candidate with higher validation macro F1 must beat the baseline. Ties favor words. The final test split stays reserved.
+
+The character model scored 28/30 on synthetic validation, with macro F1 of 0.933 and mean cross-validation F1 of 0.686. A larger, more diverse dataset is needed to estimate real-world quality.
+
+## Monitor training
+
+Run the following in a separate terminal from the project root.
 
 ```powershell
 .\.venv\Scripts\mlflow.exe server --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5000 --workers 1
 ```
 
-No terminal 2, com os dados já preparados e o ambiente sincronizado, execute
+Open [MLflow](http://127.0.0.1:5000/) and select **Model training → Experiments → TriagemPT → Runs**. Select the three runs with the same `comparison_id` and click **Compare**. Compare `f1_macro` against `cv_f1_mean`. Each `fold_f1_macro` step represents a different split. Open **Artifacts → confusion_matrix.png** for per-class errors. Rows are actual categories and columns are predictions.
 
-```powershell
-.\.venv\Scripts\python.exe -m triage.data --check
-.\.venv\Scripts\python.exe -m triage.train
-```
-
-1. Abra o [MLflow local](http://127.0.0.1:5000/) e escolha **Model training → Experiments → TriagemPT → Runs**. Na primeira vez, atualize a página após começar o treino.
-2. Cada rodada gera três execuções com o mesmo `comparison_id`. Acompanhe o estado de cada uma e atualize a página se necessário. Em CPU, elas podem terminar em segundos. O treinamento roda no terminal, e o painel mostra os registros.
-3. Marque as três execuções da mesma rodada e clique em **Compare**. Em **Metrics**, selecione `f1_macro` (validação) e `cv_f1_mean` (média das cinco divisões internas). A série `fold_f1_macro` mostra divisões diferentes, não épocas de treino. `fit_seconds` mede só o ajuste final.
-4. Abra uma execução e procure **Artifacts → confusion_matrix.png**. Leia as linhas como assuntos reais e as colunas como previsões. Fora da diagonal estão os erros. As tags `reload` e `pyfunc_reload` com valor `verified` confirmam a recarga pelas duas interfaces.
-
-O SQLite local guarda o histórico em `mlflow.db`. Modelos e matrizes ficam em `mlruns/TriagemPT/`. Preserve ambos no mesmo caminho para rever os resultados. Nenhum deles vai para o Git. Carregue apenas os modelos locais gerados pelo projeto.
-
-O treino usa somente train e validation. Em cada divisão interna, o vocabulário é ajustado de novo e cada família fica em um único lado. Entre os dois candidatos, vence o maior F1 macro na validação, com preferência por palavras em caso de empate. O vencedor precisa superar a referência. Não há promoção automática para produção.
+Preserve both `mlflow.db` and `mlruns/TriagemPT/` in place. The API uses only the exported bundle in `model/` and does not need the MLflow server.

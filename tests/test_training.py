@@ -6,7 +6,9 @@ import pandas as pd
 import pytest
 from mlflow import MlflowClient
 
+from triage.api import load_model
 from triage.data import DATASET_CHECKSUM, OUTPUT, SOURCE, build, prepare
+from triage.export import export_model
 from triage.train import EXPERIMENT, compare
 from triage.training import LABELS, candidates, evaluate, load_splits, select_candidate
 
@@ -60,7 +62,7 @@ def test_rejects_invalid_validation_partition(data_dir, column):
     info = json.loads(manifest.read_text(encoding="utf-8"))
     info["files"][path.name]["sha256"] = sha256(path.read_bytes()).hexdigest()
     manifest.write_text(json.dumps(info), encoding="utf-8")
-    with pytest.raises(ValueError, match="Sobreposição|Partição inválida|Texto vazio"):
+    with pytest.raises(ValueError, match="Overlap|Invalid split|Text is empty"):
         load_splits(data_dir)
 
 
@@ -82,7 +84,7 @@ def test_local_comparison_without_holdout(tmp_path, data_dir, monkeypatch):
     monkeypatch.chdir(tmp_path)
     previous = mlflow.get_tracking_uri()
     try:
-        mlflow.set_tracking_uri(f"sqlite:///{tmp_path.as_posix()}/test.db")
+        mlflow.set_tracking_uri(f"sqlite:///{tmp_path.as_posix()}/mlflow.db")
         scores = compare(tmp_path, "test", dirty=False)
         client = MlflowClient()
         experiment = client.get_experiment_by_name(EXPERIMENT)
@@ -91,6 +93,14 @@ def test_local_comparison_without_holdout(tmp_path, data_dir, monkeypatch):
         assert len({run.data.tags["comparison_id"] for run in runs}) == 1
         assert max(scores.values()) > scores["majority"]
         for run in runs:
+            if run.info.run_name == "character":
+                export_model(tmp_path, run.info.run_id)
+                _, metadata = load_model(tmp_path / "model")
+                assert metadata.name == "character"
+                assert metadata.macro_f1 == scores["character"]
+            elif run.info.run_name == "majority":
+                with pytest.raises(ValueError, match="verified"):
+                    export_model(tmp_path, run.info.run_id)
             assert run.info.status == "FINISHED"
             assert run.data.tags["reload"] == "verified"
             assert run.data.tags["pyfunc_reload"] == "verified"

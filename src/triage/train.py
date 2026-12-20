@@ -1,4 +1,4 @@
-"""Treina e compara modelos locais no experimento TriagemPT."""
+"""Train and compare local classifiers in the TriagemPT experiment."""
 
 import subprocess
 from pathlib import Path
@@ -30,7 +30,7 @@ def log_matrix(matrix) -> None:
     ConfusionMatrixDisplay(matrix, display_labels=LABELS).plot(
         ax=ax, cmap="Blues", colorbar=False, values_format="d", xticks_rotation=25
     )
-    ax.set(title="Validação por assunto", xlabel="Previsão", ylabel="Categoria real")
+    ax.set(title="Validation by topic", xlabel="Prediction", ylabel="Actual category")
     mlflow.log_figure(fig, "confusion_matrix.png")
     mlflow.log_dict(
         {"labels": LABELS, "rows": matrix.tolist()}, "confusion_matrix.json"
@@ -74,7 +74,7 @@ def train_one(name, model, train, validation, tags):
         saved = mlflow.sklearn.log_model(
             model,
             name=name,
-            # O TF-IDF exige um vetor de textos. Uma assinatura tabular gera colunas.
+            # TF-IDF expects a 1D string array instead of a table.
             signature=mlflow.models.infer_signature(
                 train["text"].to_numpy(dtype=str), train["label"].to_numpy(dtype=str)
             ),
@@ -95,7 +95,7 @@ def train_one(name, model, train, validation, tags):
                 restored.predict_proba(validation["text"]),
             )
         ):
-            raise RuntimeError("As previsões mudaram após recarregar o modelo.")
+            raise RuntimeError("Predictions changed after reloading the model.")
         mlflow.set_tags(
             {
                 "reload": "verified",
@@ -105,7 +105,7 @@ def train_one(name, model, train, validation, tags):
         )
         print(
             f"{name} | F1 macro {metrics['f1_macro']:.4f} | "
-            f"acurácia {metrics['accuracy']:.4f} | {run.info.run_id}",
+            f"accuracy {metrics['accuracy']:.4f} | {run.info.run_id}",
             flush=True,
         )
         return metrics["f1_macro"]
@@ -143,8 +143,8 @@ def main() -> None:
     scores = compare(root, commit, dirty=dirty)
     best = select_candidate(scores)
     if best is None:
-        raise SystemExit("Nenhum candidato superou a referência.")
-    print(f"Melhor candidato na validação: {best}. Sem promoção automática.")
+        raise SystemExit("No candidate beat the baseline.")
+    print(f"Best validation candidate: {best}. No automatic promotion.")
 
 
 if __name__ == "__main__":

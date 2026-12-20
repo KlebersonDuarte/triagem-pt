@@ -1,1 +1,1 @@
-"""Classificação de reclamações em português."""
+"""Brazilian Portuguese complaint classification."""

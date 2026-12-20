@@ -1,4 +1,4 @@
-"""Comparação de classificadores na validação, sem consumir o teste final."""
+"""Compare classifiers without using the final holdout."""
 
 import json
 from hashlib import sha256
@@ -25,12 +25,12 @@ def load_splits(folder: Path) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
         info.get("checksum") != DATASET_CHECKSUM
         or info.get("dataset_id") != f"complaints-pt-br-v{VERSION}"
     ):
-        raise ValueError("Versão ou checksum inesperado no manifesto.")
+        raise ValueError("Unexpected dataset version or checksum in manifest.")
     frames = []
     for split in ("train", "validation"):
         path = folder / f"{split}.parquet"
         if sha256(path.read_bytes()).hexdigest() != info["files"][path.name]["sha256"]:
-            raise ValueError(f"Hash divergente em {path.name}.")
+            raise ValueError(f"Hash mismatch in {path.name}.")
         frame = pd.read_parquet(path)
         if (
             frame.isna().any().any()
@@ -40,12 +40,12 @@ def load_splits(folder: Path) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
             or not frame["text"].map(text_hash).eq(frame["text_hash"]).all()
             or not frame["text_hash"].is_unique
         ):
-            raise ValueError(f"Partição inválida em {path.name}.")
+            raise ValueError(f"Invalid split in {path.name}.")
         frames.append(frame)
     train, validation = frames
     for column in ("family_id", "text_hash"):
         if set(train[column]).intersection(validation[column]):
-            raise ValueError(f"Sobreposição de {column} entre treino e validação.")
+            raise ValueError(f"Overlap in {column} between training and validation.")
     return train, validation, info
 
 

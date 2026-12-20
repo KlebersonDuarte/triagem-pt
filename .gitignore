@@ -12,6 +12,7 @@ data/raw/
 data/processed/
 mlruns/
 mlartifacts/
+model/
 *.db
 *.db-journal
 *.db-wal
