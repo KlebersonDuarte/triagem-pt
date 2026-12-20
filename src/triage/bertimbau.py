@@ -121,10 +121,12 @@ def log_epoch(epoch, loss):
     print(f"Epoch {epoch} train loss {loss:.4f}", flush=True)
 
 
+def load_tokenizer(folder: Path):
+    return BertTokenizerFast(vocab=str(folder / "vocab.txt"), do_lower_case=False)
+
+
 def train_bert(train, validation, tags, device):
-    tokenizer = BertTokenizerFast(
-        vocab_file=str(BASE / "vocab.txt"), do_lower_case=False
-    )
+    tokenizer = load_tokenizer(BASE)
     with mlflow.start_run(run_name="bertimbau", tags=tags) as run:
         print("BERTimbau run", run.info.run_id, flush=True)
         mlflow.log_params(

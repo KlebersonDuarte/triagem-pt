@@ -1,6 +1,6 @@
 # Annotation guide
 
-Version 1 uses original synthetic complaints written in Brazilian Portuguese. No customer messages are included. Redistribution terms are undecided. Use the data privately.
+Version 1 contains original synthetic examples in Brazilian Portuguese for demonstrating this project. No customer messages are included. Only the reviewed synthetic CSV and this guide belong in Git. Keep real records outside the checkout. No separate dataset license is granted.
 
 ## Choose the primary request
 

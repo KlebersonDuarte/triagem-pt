@@ -2,6 +2,8 @@
 
 Classify a Brazilian Portuguese complaint into one of five topics with a local scikit-learn classifier. The API suggests a label for human review. It always selects a class, even when the request is ambiguous or outside the training domain.
 
+Use synthetic inputs only. Review the [security policy](SECURITY.md) before running the data pipeline or sharing artifacts.
+
 | Label | Meaning |
 | --- | --- |
 | billing | Charges, invoices, payments and refunds |

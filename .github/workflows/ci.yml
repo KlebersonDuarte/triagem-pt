@@ -84,7 +84,7 @@ jobs:
           git archive --format=zip --output=triagem-pt-api.zip HEAD \
             Dockerfile .dockerignore compose.yaml pyproject.toml uv.lock \
             src/triage/__init__.py src/triage/api.py src/triage/labels.py src/triage/monitoring.py \
-            postman/TriagemPT.postman_collection.json README.md
+            postman/TriagemPT.postman_collection.json README.md SECURITY.md
           unzip -t triagem-pt-api.zip
 
       - name: Deliver the model-free API package
