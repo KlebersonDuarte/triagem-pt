@@ -68,6 +68,14 @@ def main():
         for body, status in [({"text": marker}, 200), ({"extra": marker}, 422)]:
             response = client.post("/predict", json=body)
             assert response.status_code == status and marker not in response.text
+        response = client.get("/metrics").raise_for_status()
+        assert marker not in response.text
+        metrics = response.json()
+        assert metrics["model_version"] == info["version"]
+        assert metrics["http_status"]["200"] >= 111
+        assert metrics["http_status"]["422"] >= 1
+        assert metrics["drift"]["completed_windows"] >= 2
+        print("Drift", metrics["drift"]["status"])
         p95 = quantiles(timings, n=100, method="inclusive")[94]
         print(f"100 requests, median {median(timings):.2f} ms, p95 {p95:.2f} ms")
 

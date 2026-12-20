@@ -83,7 +83,7 @@ jobs:
         run: |
           git archive --format=zip --output=triagem-pt-api.zip HEAD \
             Dockerfile .dockerignore compose.yaml pyproject.toml uv.lock \
-            src/triage/__init__.py src/triage/api.py src/triage/labels.py \
+            src/triage/__init__.py src/triage/api.py src/triage/labels.py src/triage/monitoring.py \
             postman/TriagemPT.postman_collection.json README.md
           unzip -t triagem-pt-api.zip
 

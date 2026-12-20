@@ -3,7 +3,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c080034
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --only-group api --no-cache
-COPY src/triage/__init__.py src/triage/api.py src/triage/labels.py ./triage/
+COPY src/triage/__init__.py src/triage/api.py src/triage/labels.py src/triage/monitoring.py ./triage/
 ENV PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 USER 10001:10001
 EXPOSE 8000

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from hashlib import sha256
 from hmac import compare_digest
 from pathlib import Path
+from time import perf_counter
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -16,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException
 
 from triage.labels import ComplaintLabel
+from triage.monitoring import Monitor
 
 logger = logging.getLogger(__name__)
 
@@ -60,8 +62,8 @@ def error(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(status_code=status, content=body.model_dump(mode="json"))
 
 
-def load_model(folder: Path):
-    metadata = Metadata.model_validate_json((folder / "metadata.json").read_bytes())
+def load_model(folder: Path, *, pointer: str = "metadata.json"):
+    metadata = Metadata.model_validate_json((folder / pointer).read_bytes())
     payload = (folder / f"{metadata.version}.skops").read_bytes()
     if not compare_digest(sha256(payload).hexdigest(), metadata.sha256):
         raise ValueError("Invalid model checksum.")
@@ -74,6 +76,7 @@ def load_model(folder: Path):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    app.state.monitor = Monitor()
     try:
         app.state.model, app.state.info = load_model(Path("model"))
     except Exception:
@@ -105,6 +108,18 @@ async def invalid_request(request: Request, exc: RequestValidationError):
 
 @app.middleware("http")
 async def handle_failures(request: Request, call_next):
+    start = perf_counter()
+    response = await checked_request(request, call_next)
+    if request.method == "POST" and request.url.path == "/predict":
+        request.app.state.monitor.record(
+            response.status_code,
+            (perf_counter() - start) * 1000,
+            getattr(request.state, "observation", None),
+        )
+    return response
+
+
+async def checked_request(request: Request, call_next):
     try:
         if request.method == "POST":
             # This local API accepts bounded JSON bodies, not streaming uploads.
@@ -125,6 +140,13 @@ async def handle_failures(request: Request, call_next):
 
 def unavailable():
     return error(503, "model_unavailable", "Model unavailable.")
+
+
+@app.get("/metrics", summary="Inspect aggregate prediction traffic and drift")
+def metrics(request: Request):
+    state = request.app.state
+    version = state.info.version if state.model is not None else None
+    return {"model_version": version, **state.monitor.snapshot()}
 
 
 @app.get("/health", summary="Check readiness")
@@ -169,9 +191,11 @@ def predict(body: Complaint, request: Request):
         return unavailable()
     probabilities = model.predict_proba([body.text])[0]
     index = probabilities.argmax()
-    return Prediction(
+    result = Prediction(
         label=model.classes_[index],
         confidence=float(probabilities[index]),
         model_version=request.app.state.info.version,
         request_id=uuid4(),
     )
+    request.state.observation = result.label, len(body.text)
+    return result
