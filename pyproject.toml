@@ -3,7 +3,11 @@ name = "triagem-pt"
 version = "0.1.0"
 description = "Classificação de reclamações em português por assunto"
 requires-python = ">=3.11,<3.12"
-dependencies = []
+dependencies = [
+    "pandas>=3.1.2",
+    "pyarrow>=26.0.1",
+    "scikit-learn>=1.9.1",
+]
 
 [build-system]
 requires = ["uv_build==0.14.0"]
