@@ -9,7 +9,7 @@ from mlflow import MlflowClient
 from triage.api import load_model
 from triage.data import DATASET_CHECKSUM, OUTPUT, SOURCE, build, prepare
 from triage.export import export_model
-from triage.train import EXPERIMENT, compare
+from triage.train import EXPERIMENT, RunResult, compare, select_run
 from triage.training import LABELS, candidates, evaluate, load_splits, select_candidate
 
 
@@ -73,6 +73,20 @@ def test_selection_requires_improvement_and_breaks_ties_by_simplicity():
     assert select_candidate({**scores, "character": 0.6}) == "character"
 
 
+def test_quality_gate_requires_baseline_improvement_and_minimum_f1():
+    results = {
+        "majority": RunResult("baseline", 0.1, 0.1),
+        "word": RunResult("first", 0.7, 0.6),
+        "character": RunResult("second", 0.8, 0.65),
+    }
+    assert select_run(results, 0.8) == "character"
+    with pytest.raises(SystemExit, match="below"):
+        select_run(results, 0.81)
+    results["majority"] = RunResult("baseline", 0.8, 0.8)
+    with pytest.raises(SystemExit, match="baseline"):
+        select_run(results, 0.8)
+
+
 def test_vocabulary_only_learns_training_text():
     model = candidates()["word"]
     model.fit(["cobrança duplicada", "senha bloqueada"], ["billing", "access"])
@@ -85,19 +99,22 @@ def test_local_comparison_without_holdout(tmp_path, data_dir, monkeypatch):
     previous = mlflow.get_tracking_uri()
     try:
         mlflow.set_tracking_uri(f"sqlite:///{tmp_path.as_posix()}/mlflow.db")
-        scores = compare(tmp_path, "test", dirty=False)
+        results = compare(tmp_path, "test", dirty=False)
         client = MlflowClient()
         experiment = client.get_experiment_by_name(EXPERIMENT)
         runs = client.search_runs([experiment.experiment_id])
         assert len(runs) == 3
         assert len({run.data.tags["comparison_id"] for run in runs}) == 1
-        assert max(scores.values()) > scores["majority"]
+        best = select_run(results, 0.80)
         for run in runs:
-            if run.info.run_name == "character":
-                export_model(tmp_path, run.info.run_id)
+            result = results[run.info.run_name]
+            assert result.run_id == run.info.run_id
+            assert result.cv_f1_mean == pytest.approx(run.data.metrics["cv_f1_mean"])
+            if run.info.run_name == best:
+                export_model(tmp_path, result.run_id)
                 _, metadata = load_model(tmp_path / "model")
-                assert metadata.name == "character"
-                assert metadata.macro_f1 == scores["character"]
+                assert metadata.name == best
+                assert metadata.macro_f1 == result.f1_macro
             elif run.info.run_name == "majority":
                 with pytest.raises(ValueError, match="verified"):
                     export_model(tmp_path, run.info.run_id)
@@ -106,7 +123,7 @@ def test_local_comparison_without_holdout(tmp_path, data_dir, monkeypatch):
             assert run.data.tags["pyfunc_reload"] == "verified"
             assert run.data.tags["dataset_checksum"] == DATASET_CHECKSUM
             assert run.data.tags["evaluation_split"] == "validation"
-            assert run.data.metrics["f1_macro"] == scores[run.info.run_name]
+            assert run.data.metrics["f1_macro"] == result.f1_macro
             assert run.data.params["features"] == "text"
             assert run.data.tags["git_commit"] == "test"
             assert run.data.tags["git_dirty"] == "false"

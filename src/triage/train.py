@@ -1,6 +1,8 @@
 """Train and compare local classifiers in the TriagemPT experiment."""
 
+import argparse
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
@@ -12,6 +14,7 @@ from matplotlib.figure import Figure
 from sklearn.metrics import ConfusionMatrixDisplay
 
 from triage.data import OUTPUT
+from triage.export import export_model
 from triage.training import (
     LABELS,
     candidates,
@@ -22,6 +25,13 @@ from triage.training import (
 )
 
 EXPERIMENT = "TriagemPT"
+
+
+@dataclass(frozen=True)
+class RunResult:
+    run_id: str
+    f1_macro: float
+    cv_f1_mean: float
 
 
 def log_matrix(matrix) -> None:
@@ -108,10 +118,10 @@ def train_one(name, model, train, validation, tags):
             f"accuracy {metrics['accuracy']:.4f} | {run.info.run_id}",
             flush=True,
         )
-        return metrics["f1_macro"]
+        return RunResult(run.info.run_id, metrics["f1_macro"], float(scores.mean()))
 
 
-def compare(root: Path, commit: str, *, dirty: bool) -> dict[str, float]:
+def compare(root: Path, commit: str, *, dirty: bool) -> dict[str, RunResult]:
     train, validation, info = load_splits(root / OUTPUT)
     if mlflow.get_experiment_by_name(EXPERIMENT) is None:
         artifacts = (root / "mlruns" / EXPERIMENT).as_uri()
@@ -131,7 +141,34 @@ def compare(root: Path, commit: str, *, dirty: bool) -> dict[str, float]:
     }
 
 
+def select_run(results: dict[str, RunResult], minimum: float) -> str:
+    best = select_candidate({name: run.f1_macro for name, run in results.items()})
+    if best is None:
+        raise SystemExit("No candidate beat the baseline.")
+    score = results[best].f1_macro
+    if not score >= minimum:
+        raise SystemExit(f"Validation F1 {score:.4f} is below {minimum:.4f}.")
+    return best
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--export-selected",
+        action="store_true",
+        help="Export the winning run to the local model directory.",
+    )
+    parser.add_argument(
+        "--min-f1",
+        type=float,
+        default=0.0,
+        help="Minimum validation macro F1 required for selection.",
+    )
+    parser.add_argument("--report", type=Path, help="Append a Markdown score table.")
+    args = parser.parse_args()
+    if not 0 <= args.min_f1 <= 1:
+        parser.error("--min-f1 must be between 0 and 1")
+
     root = Path(
         subprocess.check_output(
             ["git", "rev-parse", "--show-toplevel"], text=True
@@ -140,11 +177,25 @@ def main() -> None:
     mlflow.set_tracking_uri(f"sqlite:///{root.as_posix()}/mlflow.db")
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     dirty = bool(subprocess.check_output(["git", "status", "--porcelain"]))
-    scores = compare(root, commit, dirty=dirty)
-    best = select_candidate(scores)
-    if best is None:
-        raise SystemExit("No candidate beat the baseline.")
+    results = compare(root, commit, dirty=dirty)
+    if args.report:
+        with args.report.open("a", encoding="utf-8") as report:
+            print("## Synthetic validation\n", file=report)
+            print("| Model | Macro F1 | Mean grouped CV F1 |", file=report)
+            print("| --- | ---: | ---: |", file=report)
+            for name, run in results.items():
+                print(
+                    f"| {name} | {run.f1_macro:.4f} | {run.cv_f1_mean:.4f} |",
+                    file=report,
+                )
+            print(
+                f"\nRequired macro F1 ≥ {args.min_f1:.2f} and above baseline.",
+                file=report,
+            )
+    best = select_run(results, args.min_f1)
     print(f"Best validation candidate: {best}. No automatic promotion.")
+    if args.export_selected:
+        export_model(root, results[best].run_id)
 
 
 if __name__ == "__main__":
