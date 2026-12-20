@@ -158,3 +158,55 @@ Run the following in a separate terminal from the project root.
 Open [MLflow](http://127.0.0.1:5000/) and select **Model training → Experiments → TriagemPT → Runs**. Select the three runs with the same `comparison_id` and click **Compare**. Compare `f1_macro` against `cv_f1_mean`. Each `fold_f1_macro` step represents a different split. Open **Artifacts → confusion_matrix.png** for per-class errors. Rows are actual categories and columns are predictions.
 
 Preserve both `mlflow.db` and `mlruns/TriagemPT/` in place. The API uses only the exported bundle in `model/` and does not need the MLflow server.
+
+## Compare BERTimbau with the baselines
+
+Fine-tune [BERTimbau Base](https://huggingface.co/neuralmind/bert-base-portuguese-cased) locally with PyTorch and Transformers. This optional experiment leaves the DVC pipeline and the API export unchanged. CI tests a tiny randomly initialized BERT on CPU without downloading pretrained weights.
+
+### Windows setup
+
+Use PowerShell in a full checkout with verified data. The GPU recipe targets Windows x64, Python 3.11.18 and an NVIDIA GPU with BF16 and CUDA 13 support. The dedicated environment keeps CUDA out of the API image. The first download requires network access. Review the pinned revision and SHA-256 hashes in [bert_source.py](src/triage/bert_source.py).
+
+```powershell
+$env:UV_PROJECT_ENVIRONMENT = '.venv-bert'
+python -m uv sync --locked --group api
+Remove-Item Env:UV_PROJECT_ENVIRONMENT
+python -m uv pip install --python .venv-bert/Scripts/python.exe -r bert-requirements.txt
+.\.venv-bert\Scripts\python.exe -m triage.bert_source
+.\.venv-bert\Scripts\python.exe -m triage.data --check
+```
+
+The download checks all three files. If verification fails, inspect the files and upstream revision before retrying. Training reads local weights only. On a new checkout, first prepare the synthetic dataset with DVC.
+
+### Train and inspect
+
+Start the local MLflow dashboard as described above. Run these commands from the repository root.
+
+```powershell
+$env:HF_HUB_OFFLINE = '1'
+$env:MLFLOW_ENABLE_TELEMETRY = 'false'
+$env:OPENBLAS_NUM_THREADS = '1'
+$env:OMP_NUM_THREADS = '2'
+.\.venv-bert\Scripts\python.exe -m pytest -q
+.\.venv-bert\Scripts\python.exe -u -m triage.bertimbau
+$runId = Read-Host 'Paste the BERTimbau run ID'
+.\.venv-bert\Scripts\python.exe -u -m triage.bert_benchmark $runId
+```
+
+Open **Experiments → TriagemPT**. Filter with `tags.comparison_id = 'ID'` using the comparison ID printed at startup. The run ID is a separate identifier for the fine-tuned checkpoint. Select the matching runs and click **Compare**. Compare `cv_f1_mean`, `cv_f1_std`, `f1_macro`, `accuracy` and per-label F1. In the BERTimbau run, `fold_f1_macro` shows the five folds and `train_loss` shows the six final epochs. See **Artifacts → confusion_matrix.png** for mistakes. Keep the weights and tokenizer under `checkpoints/<run_id>/` to repeat the benchmark.
+
+### Results and interpretation
+
+Start from the same pretrained encoder and a new classification head for each grouped fold and the final fit. Use seed 42, six epochs, AdamW at 2e-5 with weight decay 0.01, 10% warmup, linear decay, gradient clipping at 1, dropout 0.2, BF16 autocast, batch size 16 and a 128-token cap. Only the 140 training rows enter fitting and cross-validation. Evaluate on the 30 validation rows. The test partition remains reserved.
+
+| Model | Validation macro F1 | Mean grouped CV F1 | CPU p95 | Serialized size |
+| --- | ---: | ---: | ---: | ---: |
+| Majority | 0.0667 | 0.0500 | — | — |
+| Word TF-IDF | 0.6896 | 0.6099 | — | — |
+| Character TF-IDF | 0.9329 | 0.6858 | 0.96 ms | 3.16 MiB |
+| BERTimbau | 0.9314 | 0.8222 | 41.84 ms | 415.55 MiB |
+| Dynamic INT8 | 0.8446 | — | 51.08 ms | 170.96 MiB |
+
+The local CPU benchmark verifies checkpoint contents and individual predictions. It measures one text at a time including tokenization on an i7-8700K with two PyTorch threads, ten warmups and six passes over all 30 validation texts. Timings exclude HTTP and process startup. Sizes use skops for TF-IDF, safetensors for BERT and a temporary state dictionary for INT8. They describe storage, not RAM usage. The dynamic INT8 variant quantizes linear layers only and has no separate grouped CV or deployed checkpoint. PyTorch marks this quantization API as deprecated. Revalidate it before upgrading.
+
+Keep the character model in the API. BERTimbau improved grouped CV, but both models classified 28 of 30 validation examples correctly. This small synthetic sample cannot establish production quality.
