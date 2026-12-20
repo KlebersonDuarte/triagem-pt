@@ -72,6 +72,45 @@ The API accepts one string of 3 to 5000 characters after trimming. Send a regula
 
 The first three checks run independently of Docker. The last one sends the collection examples directly over HTTP to the running API, checks all five labels and validation failures, and measures 100 sequential requests after ten warmups. These examples are regression checks for the selected classifier. They are separate from the reserved evaluation data.
 
+## Monitor predictions and roll back a local export
+
+Use [GET /metrics](http://127.0.0.1:8000/metrics) or import the current Postman collection and open **Examples → Traffic and drift → Send**. In Swagger UI expand **GET /metrics → Try it out → Execute**. The endpoint reports the loaded version, request count, HTTP status totals and mean processing time for POST /predict. It keeps no text, request IDs or network identifiers. HTTP clients may retain request history.
+
+The first 50 successful predictions after startup form the reference. Each subsequent non-overlapping window of 50 is compared to it by total variation distance for predicted labels and trimmed input lengths (up to 50, 51–150, above 150 characters). A distance of at least 0.30 in either distribution triggers `alert`. This is a demo threshold. `collecting` means fewer than two complete windows. `stable` and `alert` describe the last complete comparison. Errors count toward traffic only. A single worker keeps aggregates in memory. Restarting resets them.
+
+Inspect an alert for traffic changes, validation failures and model changes. An alert alone cannot establish accuracy loss. Never roll back automatically on this signal. To reproduce the alert and recovery without touching the running service, use the isolated test below.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q tests/test_api.py -k drift
+.\.venv\Scripts\python.exe -m pytest -q tests/test_training.py -k local_comparison
+```
+
+The second test trains models in a temporary folder, changes the active export, rejects a stale version and a corrupt previous file, then restores the original and verifies a prediction after restart.
+
+### Manual rollback
+
+Use the full checkout and a single operator. Each distinct verified export retains the old model and a single `model/previous.json` pointer. There is no rollback target after a first export. A repeated export of the same version preserves the previous pointer. Run the following only when you intend to undo an export. Check that the version on disk is the one you intend to replace. The running API reads it only at startup.
+
+```powershell
+$active = Get-Content model/metadata.json -Raw | ConvertFrom-Json
+$previous = Get-Content model/previous.json -Raw -ErrorAction Stop | ConvertFrom-Json
+$active.version
+$previous.version
+```
+
+```powershell
+.\.venv\Scripts\python.exe -m triage.export --rollback-from $active.version
+if ($LASTEXITCODE -ne 0) { throw 'Rollback refused' }
+docker compose restart api
+docker compose up -d --wait
+if ($LASTEXITCODE -ne 0) { throw 'Readiness failed' }
+$loaded = Invoke-RestMethod http://127.0.0.1:8000/model/info
+if ($loaded.version -ne $previous.version) { throw 'Unexpected model version' }
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/predict -ContentType 'application/json' -Body '{"text":"Quero cancelar a assinatura"}'
+```
+
+The command validates the previous bundle before atomically replacing the active pointer. A successful rollback consumes the previous pointer. The restored version must match the response. Keep local MLflow artifacts for recovery if a trusted model needs to be exported again. No model management endpoint is exposed.
+
 ## Follow GitHub Actions
 
 1. Open [Actions](https://github.com/KlebersonDuarte/triagem-pt/actions) and choose **TriagemPT CI/CD**. Select the run matching your branch and commit.
