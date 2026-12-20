@@ -1,0 +1,604 @@
+{
+  "info": {
+    "name": "TriagemPT",
+    "description": "Open My complaint. Edit the text in Body, then click Send. Use synthetic or anonymized Portuguese input. Confidence is an uncalibrated model score.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "My complaint",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/predict",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "predict"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"O pedido ainda não chegou\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json();",
+              "pm.test(\"Valid category\", () => pm.expect(result.label).to.be.oneOf([\"billing\",\"delivery\",\"defect\",\"access\",\"cancellation\"]));",
+              "pm.test(\"Score between 0 and 1\", () => pm.expect(result.confidence).to.be.within(0, 1));",
+              "pm.test(\"Prediction ID\", () => pm.expect(result.request_id).to.be.a(\"string\").and.not.empty);",
+              "pm.test(\"Model version\", () => {",
+              "  pm.expect(result.model_version).to.match(/^m-[0-9a-f]{32}$/);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Examples",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const result = pm.response.json();",
+                  "pm.test(\"Model ready\", () => pm.expect(result.model_ready).to.equal(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Current model",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/model/info",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "model",
+                "info"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const result = pm.response.json();",
+                  "pm.test(\"Validation F1\", () => pm.expect(result.macro_f1).to.be.within(0,1));",
+                  "pm.variables.set(\"activeVersion\",result.version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Billing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Minha fatura veio com uma cobrança em dobro\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const result = pm.response.json();",
+                  "pm.test(\"Valid category\", () => pm.expect(result.label).to.be.oneOf([\"billing\",\"delivery\",\"defect\",\"access\",\"cancellation\"]));",
+                  "pm.test(\"Score between 0 and 1\", () => pm.expect(result.confidence).to.be.within(0, 1));",
+                  "pm.test(\"Prediction ID\", () => pm.expect(result.request_id).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Model version\", () => {",
+                  "  pm.expect(result.model_version).to.match(/^m-[0-9a-f]{32}$/);",
+                  "  if (pm.variables.get(\"activeVersion\")) pm.expect(result.model_version).to.equal(pm.variables.get(\"activeVersion\"));",
+                  "});",
+                  "pm.test(\"Expected category\", () => pm.expect(result.label).to.equal(\"billing\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delivery",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"O pedido ainda não chegou\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const result = pm.response.json();",
+                  "pm.test(\"Valid category\", () => pm.expect(result.label).to.be.oneOf([\"billing\",\"delivery\",\"defect\",\"access\",\"cancellation\"]));",
+                  "pm.test(\"Score between 0 and 1\", () => pm.expect(result.confidence).to.be.within(0, 1));",
+                  "pm.test(\"Prediction ID\", () => pm.expect(result.request_id).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Model version\", () => {",
+                  "  pm.expect(result.model_version).to.match(/^m-[0-9a-f]{32}$/);",
+                  "  if (pm.variables.get(\"activeVersion\")) pm.expect(result.model_version).to.equal(pm.variables.get(\"activeVersion\"));",
+                  "});",
+                  "pm.test(\"Expected category\", () => pm.expect(result.label).to.equal(\"delivery\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Defect",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Meu aparelho veio com a tela quebrada\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const result = pm.response.json();",
+                  "pm.test(\"Valid category\", () => pm.expect(result.label).to.be.oneOf([\"billing\",\"delivery\",\"defect\",\"access\",\"cancellation\"]));",
+                  "pm.test(\"Score between 0 and 1\", () => pm.expect(result.confidence).to.be.within(0, 1));",
+                  "pm.test(\"Prediction ID\", () => pm.expect(result.request_id).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Model version\", () => {",
+                  "  pm.expect(result.model_version).to.match(/^m-[0-9a-f]{32}$/);",
+                  "  if (pm.variables.get(\"activeVersion\")) pm.expect(result.model_version).to.equal(pm.variables.get(\"activeVersion\"));",
+                  "});",
+                  "pm.test(\"Expected category\", () => pm.expect(result.label).to.equal(\"defect\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Access",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Não consigo entrar na minha conta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const result = pm.response.json();",
+                  "pm.test(\"Valid category\", () => pm.expect(result.label).to.be.oneOf([\"billing\",\"delivery\",\"defect\",\"access\",\"cancellation\"]));",
+                  "pm.test(\"Score between 0 and 1\", () => pm.expect(result.confidence).to.be.within(0, 1));",
+                  "pm.test(\"Prediction ID\", () => pm.expect(result.request_id).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Model version\", () => {",
+                  "  pm.expect(result.model_version).to.match(/^m-[0-9a-f]{32}$/);",
+                  "  if (pm.variables.get(\"activeVersion\")) pm.expect(result.model_version).to.equal(pm.variables.get(\"activeVersion\"));",
+                  "});",
+                  "pm.test(\"Expected category\", () => pm.expect(result.label).to.equal(\"access\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancellation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Quero cancelar a assinatura\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const result = pm.response.json();",
+                  "pm.test(\"Valid category\", () => pm.expect(result.label).to.be.oneOf([\"billing\",\"delivery\",\"defect\",\"access\",\"cancellation\"]));",
+                  "pm.test(\"Score between 0 and 1\", () => pm.expect(result.confidence).to.be.within(0, 1));",
+                  "pm.test(\"Prediction ID\", () => pm.expect(result.request_id).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Model version\", () => {",
+                  "  pm.expect(result.model_version).to.match(/^m-[0-9a-f]{32}$/);",
+                  "  if (pm.variables.get(\"activeVersion\")) pm.expect(result.model_version).to.equal(pm.variables.get(\"activeVersion\"));",
+                  "});",
+                  "pm.test(\"Expected category\", () => pm.expect(result.label).to.equal(\"cancellation\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Invalid requests",
+      "item": [
+        {
+          "name": "Missing field",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "const result = pm.response.json();",
+                  "pm.test(\"Validation error\", () => pm.expect(result.code).to.equal(\"invalid_input\"));",
+                  "pm.test(\"Request ID\", () => pm.expect(result.request_id).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Whitespace only",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "const result = pm.response.json();",
+                  "pm.test(\"Validation error\", () => pm.expect(result.code).to.equal(\"invalid_input\"));",
+                  "pm.test(\"Request ID\", () => pm.expect(result.request_id).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wrong type",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": 123\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "const result = pm.response.json();",
+                  "pm.test(\"Validation error\", () => pm.expect(result.code).to.equal(\"invalid_input\"));",
+                  "pm.test(\"Request ID\", () => pm.expect(result.request_id).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Short text",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"oi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "const result = pm.response.json();",
+                  "pm.test(\"Validation error\", () => pm.expect(result.code).to.equal(\"invalid_input\"));",
+                  "pm.test(\"Request ID\", () => pm.expect(result.request_id).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Extra field",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/predict",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"private content\",\n  \"extra\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "const result = pm.response.json();",
+                  "pm.test(\"Validation error\", () => pm.expect(result.code).to.equal(\"invalid_input\"));",
+                  "pm.test(\"Input not echoed\", () => pm.expect(pm.response.text()).not.to.include(\"private content\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
