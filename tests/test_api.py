@@ -7,6 +7,7 @@ import skops.io
 from fastapi.testclient import TestClient
 
 from triage.api import app
+from triage.monitoring import WINDOW
 from triage.training import LABELS, candidates
 
 VERSION = "m-" + "a" * 32
@@ -122,3 +123,36 @@ def test_protocol_errors(client):
     assert client.get("/predict").status_code == 405
     assert client.post("/predict", content=b"a" * 65537).status_code == 413
     assert client.post("/predict", content=iter([b"{}"])).status_code == 411
+
+
+def test_metrics_count_only_predictions_without_retaining_inputs(client):
+    assert client.get("/metrics").json()["requests"] == 0
+    result = client.post("/predict", json={"text": "synthetic-privacy-marker"}).json()
+    client.post("/predict", json={"text": "a"})
+    client.post("/predict", content=b"a" * 65537)
+    response = client.get("/metrics")
+    metrics = response.json()
+    assert metrics["model_version"] == VERSION
+    assert metrics["requests"] == 3
+    assert metrics["http_status"] == {"200": 1, "422": 1, "413": 1}
+    assert metrics["mean_latency_ms"] >= 0
+    assert metrics["drift"]["pending"] == 1
+    assert "synthetic-privacy-marker" not in response.text
+    assert result["request_id"] not in response.text
+
+
+def test_drift_uses_complete_windows_and_resets_on_restart(client):
+    def send(text):
+        for _ in range(WINDOW):
+            assert client.post("/predict", json={"text": text}).status_code == 200
+        return client.get("/metrics").json()["drift"]
+
+    assert send("billing")["status"] == "collecting"
+    assert send("billing")["status"] == "stable"
+    shifted = send("delivery " * 20)
+    assert shifted["status"] == "alert"
+    assert shifted["length_distance"] == shifted["label_distance"] == 1
+    assert shifted["completed_windows"] == 3
+    assert send("billing")["status"] == "stable"
+    with TestClient(app) as fresh:
+        assert fresh.get("/metrics").json()["requests"] == 0

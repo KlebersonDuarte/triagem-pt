@@ -31,6 +31,7 @@ stages:
       - src/triage/api.py
       - src/triage/data.py
       - src/triage/export.py
+      - src/triage/monitoring.py
       - src/triage/labels.py
       - src/triage/train.py
       - src/triage/training.py
