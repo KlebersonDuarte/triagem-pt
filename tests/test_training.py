@@ -1,0 +1,112 @@
+import json
+from hashlib import sha256
+
+import mlflow
+import pandas as pd
+import pytest
+from mlflow import MlflowClient
+
+from triage.data import DATASET_CHECKSUM, OUTPUT, SOURCE, build, prepare
+from triage.train import EXPERIMENT, compare
+from triage.training import LABELS, candidates, evaluate, load_splits, select_candidate
+
+
+@pytest.fixture
+def data_dir(tmp_path):
+    folder = tmp_path / OUTPUT
+    build(prepare(SOURCE), folder)
+    (folder / "test.parquet").unlink()
+    return folder
+
+
+def test_metrics_include_missing_predictions():
+    metrics, matrix = evaluate(LABELS, ["access"] * 5)
+    assert metrics["accuracy"] == pytest.approx(0.2)
+    assert metrics["f1_macro"] == pytest.approx(1 / 15)
+    assert metrics["f1_billing"] == 0
+    assert matrix[:, LABELS.index("access")].tolist() == [1] * 5
+
+
+def test_rejects_modified_training_data(data_dir):
+    (data_dir / "train.parquet").write_bytes(b"")
+    with pytest.raises(ValueError, match="Hash"):
+        load_splits(data_dir)
+
+
+def test_rejects_unknown_dataset(data_dir):
+    path = data_dir / "manifest.json"
+    info = json.loads(path.read_text(encoding="utf-8"))
+    info["checksum"] = "0" * 64
+    path.write_text(json.dumps(info), encoding="utf-8")
+    with pytest.raises(ValueError, match="checksum"):
+        load_splits(data_dir)
+
+
+@pytest.mark.parametrize(
+    "column", ["family_id", "text_hash", "label", "split", "dataset_id", "text"]
+)
+def test_rejects_invalid_validation_partition(data_dir, column):
+    path = data_dir / "validation.parquet"
+    frame = pd.read_parquet(path)
+    train = pd.read_parquet(data_dir / "train.parquet")
+    if column in ("family_id", "text_hash"):
+        frame.loc[0, column] = train.loc[0, column]
+        if column == "text_hash":
+            frame.loc[0, "text"] = train.loc[0, "text"]
+    else:
+        frame.loc[0, column] = ""
+    frame.to_parquet(path, index=False)
+    manifest = data_dir / "manifest.json"
+    info = json.loads(manifest.read_text(encoding="utf-8"))
+    info["files"][path.name]["sha256"] = sha256(path.read_bytes()).hexdigest()
+    manifest.write_text(json.dumps(info), encoding="utf-8")
+    with pytest.raises(ValueError, match="Sobreposição|Partição inválida|Texto vazio"):
+        load_splits(data_dir)
+
+
+def test_selection_requires_improvement_and_breaks_ties_by_simplicity():
+    scores = {"majority": 0.4, "character": 0.4, "word": 0.4}
+    assert select_candidate(scores) is None
+    assert select_candidate({**scores, "majority": 0.2}) == "word"
+    assert select_candidate({**scores, "character": 0.6}) == "character"
+
+
+def test_vocabulary_only_learns_training_text():
+    model = candidates()["word"]
+    model.fit(["cobrança duplicada", "senha bloqueada"], ["billing", "access"])
+    model.predict(["palavraexclusiva"])
+    assert "palavraexclusiva" not in model.named_steps["tfidf"].vocabulary_
+
+
+def test_local_comparison_without_holdout(tmp_path, data_dir, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    previous = mlflow.get_tracking_uri()
+    try:
+        mlflow.set_tracking_uri(f"sqlite:///{tmp_path.as_posix()}/test.db")
+        scores = compare(tmp_path, "test", dirty=False)
+        client = MlflowClient()
+        experiment = client.get_experiment_by_name(EXPERIMENT)
+        runs = client.search_runs([experiment.experiment_id])
+        assert len(runs) == 3
+        assert len({run.data.tags["comparison_id"] for run in runs}) == 1
+        assert max(scores.values()) > scores["majority"]
+        for run in runs:
+            assert run.info.status == "FINISHED"
+            assert run.data.tags["reload"] == "verified"
+            assert run.data.tags["pyfunc_reload"] == "verified"
+            assert run.data.tags["dataset_checksum"] == DATASET_CHECKSUM
+            assert run.data.tags["evaluation_split"] == "validation"
+            assert run.data.metrics["f1_macro"] == scores[run.info.run_name]
+            assert run.data.params["features"] == "text"
+            assert run.data.tags["git_commit"] == "test"
+            assert run.data.tags["git_dirty"] == "false"
+            folds = client.get_metric_history(run.info.run_id, "fold_f1_macro")
+            assert {fold.step for fold in folds} == set(range(1, 6))
+            assert run.data.metrics["cv_f1_mean"] == pytest.approx(
+                sum(fold.value for fold in folds) / 5
+            )
+            assert {"confusion_matrix.png", "confusion_matrix.json"} <= {
+                item.path for item in client.list_artifacts(run.info.run_id)
+            }
+    finally:
+        mlflow.set_tracking_uri(previous)

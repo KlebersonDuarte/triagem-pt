@@ -4,7 +4,16 @@ import sys
 import pandas as pd
 import pytest
 
-from triage.data import SOURCE, build, main, manifest, prepare, text_hash, verify
+from triage.data import (
+    DATASET_CHECKSUM,
+    SOURCE,
+    build,
+    main,
+    manifest,
+    prepare,
+    text_hash,
+    verify,
+)
 from triage.labels import ComplaintLabel
 
 
@@ -85,9 +94,7 @@ def test_repeatable_parquet_and_manifest(tmp_path, samples):
     assert (tmp_path / "second" / "manifest.json").read_bytes() == original
     info = json.loads(original)
     # Uma mudança nas amostras ou na divisão exige nova versão da base.
-    assert info["checksum"] == (
-        "d80a9e0fa90fa9ca81fb0cae8c8c8600fc6d643829b4858ba07250da80037d2d"
-    )
+    assert info["checksum"] == DATASET_CHECKSUM
     assert info["version"] == 1
     assert info["seed"] == 42
     assert info["files"]["train.parquet"]["families"] == 70

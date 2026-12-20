@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "Classificação de reclamações em português por assunto"
 requires-python = ">=3.11,<3.12"
 dependencies = [
+    "matplotlib>=3.11.2",
+    "mlflow>=3,<4",
     "pandas>=3.1.2",
     "pyarrow>=26.0.1",
     "scikit-learn>=1.9.1",

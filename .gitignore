@@ -13,3 +13,6 @@ data/processed/
 mlruns/
 mlartifacts/
 *.db
+*.db-journal
+*.db-wal
+*.db-shm
