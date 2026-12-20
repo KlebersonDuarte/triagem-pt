@@ -9,7 +9,7 @@ from mlflow import MlflowClient
 from triage.api import load_model
 from triage.data import DATASET_CHECKSUM, OUTPUT, SOURCE, build, prepare
 from triage.export import export_model
-from triage.train import EXPERIMENT, RunResult, compare, select_run
+from triage.train import EXPERIMENT, RunResult, compare, select_run, write_metrics
 from triage.training import LABELS, candidates, evaluate, load_splits, select_candidate
 
 
@@ -85,6 +85,22 @@ def test_quality_gate_requires_baseline_improvement_and_minimum_f1():
     results["majority"] = RunResult("baseline", 0.8, 0.8)
     with pytest.raises(SystemExit, match="baseline"):
         select_run(results, 0.8)
+
+
+def test_metrics_are_stable_across_run_ids_and_order(tmp_path):
+    path = tmp_path / "metrics.json"
+    word = RunResult("first", 0.68961234, 0.6099)
+    character = RunResult("second", 0.9329, 0.6858)
+    write_metrics(path, {"word": word, "character": character})
+    original = path.read_bytes()
+    other = RunResult("third", word.f1_macro, word.cv_f1_mean)
+    write_metrics(path, {"character": character, "word": other})
+    assert original == path.read_bytes()
+    assert b"\r" not in original
+    assert json.loads(original)["word"] == {
+        "validation_f1_macro": 0.689612,
+        "cv_f1_mean": 0.6099,
+    }
 
 
 def test_vocabulary_only_learns_training_text():

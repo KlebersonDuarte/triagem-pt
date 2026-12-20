@@ -98,6 +98,41 @@ To reproduce the training gate locally, run the following after dataset preparat
 .\.venv\Scripts\python.exe -m triage.train --min-f1 0.80 --export-selected
 ```
 
+## Version data with DVC
+
+Git stores the reviewed synthetic CSV, code, [pipeline](dvc.yaml), [lockfile](dvc.lock) and [aggregate scores](metrics.json). DVC stores three Parquet files and their manifest. MLflow keeps the full experiments locally. The test partition is prepared and verified but excluded from training and scoring.
+
+From a full checkout with the API development environment installed, open PowerShell in the project root. Install DVC once as a separate uv tool. Set the session path each time so pipeline commands use the project interpreter.
+
+```powershell
+python -m uv tool install --python 3.11.18 --constraints dvc-requirements.txt dvc==3.67.1
+$env:Path = "$PWD\.venv\Scripts;$(python -m uv tool dir --bin);$env:Path"
+$env:DVC_NO_ANALYTICS = '1'
+$env:OPENBLAS_NUM_THREADS = '1'
+$env:OMP_NUM_THREADS = '1'
+dvc dag
+dvc repro
+python -m triage.data --check
+dvc status
+dvc metrics show
+```
+
+Expect `prepare` followed by `train`. Unchanged stages are skipped. Scores are rounded to six decimals for comparison. To create fresh MLflow runs even when scores already exist, use `dvc repro --force`. It rebuilds the generated files and logs three new runs without changing the model served by Docker. Review pipeline commands before running any unfamiliar revision.
+
+### Keep a local copy outside Git
+
+Check `dvc remote list` first. On a new checkout, configure a local folder once. Only use a directory under your control. The path is saved in ignored `.dvc/config.local`. This copy shares the disk with your checkout and cannot protect against disk loss.
+
+```powershell
+dvc remote add --local -d workstation "$HOME\Desktop\Projs\.dvc-storage\triagem-pt"
+dvc push
+dvc status -c
+```
+
+To restore a version, open its Git revision in a separate clean clone, configure the same local remote and run `dvc pull`, then `python -m triage.data --check`. Use `dvc checkout` if the revision is already cached. Avoid overwriting uncommitted changes. With no remote, run `dvc repro` from the reviewed synthetic CSV. The verified DVC copy contains no model files, databases or secrets.
+
+For a new dataset version, follow the [annotation guide](data/README.md) on a new task branch. Update the reviewed version and checksum, then run `dvc repro`, verify the data and inspect `dvc metrics diff` and `git diff`. Push the four outputs to your configured local remote. Commit the source, code, lockfile and metrics together. CI rebuilds the data without your local remote, trains directly to export a temporary model for API checks and fails on unexpected changes to the lockfile or metrics.
+
 ## Data and training
 
 See the [annotation guide](data/README.md). The source has 100 distinct situations with two paraphrases each. The preparation step keeps each family together, checks normalized text hashes and writes a manifest with checksums, library versions and split distributions. The seed is 42. Use `--source` and `--output` for experiments on separate copies. Only the verified version is accepted for training.

@@ -1,6 +1,7 @@
 """Train and compare local classifiers in the TriagemPT experiment."""
 
 import argparse
+import json
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -151,6 +152,18 @@ def select_run(results: dict[str, RunResult], minimum: float) -> str:
     return best
 
 
+def write_metrics(path: Path, results: dict[str, RunResult]) -> None:
+    scores = {
+        name: {
+            "validation_f1_macro": round(run.f1_macro, 6),
+            "cv_f1_mean": round(run.cv_f1_mean, 6),
+        }
+        for name, run in results.items()
+    }
+    payload = json.dumps(scores, indent=2, sort_keys=True, allow_nan=False)
+    path.write_text(payload + "\n", encoding="utf-8", newline="\n")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -165,6 +178,7 @@ def main() -> None:
         help="Minimum validation macro F1 required for selection.",
     )
     parser.add_argument("--report", type=Path, help="Append a Markdown score table.")
+    parser.add_argument("--metrics", type=Path, help="Write reproducible DVC metrics.")
     args = parser.parse_args()
     if not 0 <= args.min_f1 <= 1:
         parser.error("--min-f1 must be between 0 and 1")
@@ -193,6 +207,8 @@ def main() -> None:
                 file=report,
             )
     best = select_run(results, args.min_f1)
+    if args.metrics:
+        write_metrics(args.metrics, results)
     print(f"Best validation candidate: {best}. No automatic promotion.")
     if args.export_selected:
         export_model(root, results[best].run_id)
