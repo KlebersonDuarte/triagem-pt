@@ -13,6 +13,7 @@ data/processed/
 mlruns/
 mlartifacts/
 model/
+checkpoints/
 *.db
 *.db-journal
 *.db-wal
