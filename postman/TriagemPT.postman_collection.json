@@ -64,6 +64,17 @@
       "name": "Examples",
       "item": [
         {
+          "name": "Traffic and drift",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/metrics",
+              "host": ["{{baseUrl}}"],
+              "path": ["metrics"]
+            }
+          }
+        },
+        {
           "name": "Health",
           "request": {
             "method": "GET",
