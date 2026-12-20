@@ -1,4 +1,4 @@
-"""Preparação reproduzível da base sintética de reclamações."""
+"""Prepare reproducible synthetic complaint data."""
 
 import argparse
 import json
@@ -28,23 +28,23 @@ def text_hash(text: str) -> str:
     normalized = "".join(c for c in normalized if not unicodedata.combining(c))
     words = re.findall(r"[^\W_]+", normalized)
     if len("".join(words)) < 3 or len(text.strip()) > 5000:
-        raise ValueError("Texto vazio ou fora do tamanho permitido.")
+        raise ValueError("Text is empty or outside the allowed length.")
     return sha256(" ".join(words).encode()).hexdigest()
 
 
 def prepare(source: Path) -> pd.DataFrame:
     families = pd.read_csv(source, dtype=str, keep_default_na=False)
     if list(families) != ["family_id", "label", "text_a", "text_b"]:
-        raise ValueError("Colunas inválidas na fonte.")
+        raise ValueError("Invalid source columns.")
     ids = families["family_id"]
     if not ids.is_unique or not ids.str.fullmatch(r"[a-z]+-[0-9]{2}").all():
-        raise ValueError("Identificador de família inválido ou duplicado.")
+        raise ValueError("Family ID is invalid or duplicated.")
     if families["label"].value_counts().to_dict() != dict.fromkeys(ComplaintLabel, 20):
-        raise ValueError("A versão 1 exige 20 famílias por categoria.")
+        raise ValueError("Version 1 requires 20 families per category.")
     if not ids.str.rsplit("-", n=1).str[0].eq(families["label"]).all():
-        raise ValueError("Categoria incompatível com o identificador de família.")
+        raise ValueError("Label incompatible with the family ID.")
 
-    # Sorteie as famílias inteiras antes de transformar cada paráfrase em uma linha.
+    # Split whole families before expanding paraphrases into rows.
     families = families.sort_values("family_id")
     train, reserved = train_test_split(
         families, test_size=0.30, stratify=families["label"], random_state=SEED
@@ -62,7 +62,7 @@ def prepare(source: Path) -> pd.DataFrame:
     samples["text"] = samples["text"].str.strip()
     samples["text_hash"] = samples["text"].map(text_hash)
     if not samples["text_hash"].is_unique:
-        raise ValueError("Há textos duplicados após normalização.")
+        raise ValueError("Found duplicates after normalization.")
     samples["sample_id"] = samples["family_id"] + "-" + samples.pop("variant").str[-1]
     samples["dataset_id"] = f"complaints-pt-br-v{VERSION}"
     return samples.sort_values("sample_id").reset_index(drop=True).astype("str")
@@ -104,20 +104,20 @@ def manifest(samples: pd.DataFrame, output: Path, source: Path = SOURCE) -> dict
 def verify(samples: pd.DataFrame, output: Path, source: Path = SOURCE) -> None:
     stored = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
     if stored != manifest(samples, output, source):
-        raise ValueError("Manifesto ou arquivos divergentes da base esperada.")
+        raise ValueError("Manifest or files differ from expected data.")
     if {p.name for p in output.glob("*.parquet")} != set(stored["files"]):
-        raise ValueError("Partições Parquet inesperadas.")
+        raise ValueError("Found unexpected Parquet partitions.")
     for split in SPLITS:
         actual = pd.read_parquet(output / f"{split}.parquet", engine="pyarrow")
         expected = samples.loc[samples["split"] == split].reset_index(drop=True)
         if not actual.equals(expected):
-            raise ValueError(f"Dados divergentes na partição {split}.")
+            raise ValueError(f"Data mismatch in split {split}.")
 
 
 def build(samples: pd.DataFrame, output: Path, source: Path = SOURCE) -> None:
     output.mkdir(parents=True, exist_ok=True)
     if any(p.stem not in SPLITS for p in output.glob("*.parquet")):
-        raise ValueError("Partições Parquet inesperadas.")
+        raise ValueError("Found unexpected Parquet partitions.")
     with TemporaryDirectory(dir=output) as directory:
         stage = Path(directory)
         for split, group in samples.groupby("split"):
@@ -127,7 +127,7 @@ def build(samples: pd.DataFrame, output: Path, source: Path = SOURCE) -> None:
             payload + "\n", encoding="utf-8", newline="\n"
         )
         verify(samples, stage, source)
-        # Publicar o manifesto por último permite detectar uma cópia interrompida.
+        # Publish the manifest last to detect interrupted writes.
         for split in SPLITS:
             path = stage / f"{split}.parquet"
             path.replace(output / path.name)
@@ -136,9 +136,11 @@ def build(samples: pd.DataFrame, output: Path, source: Path = SOURCE) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Verificar sem regravar")
-    parser.add_argument("--source", type=Path, default=SOURCE, help="CSV de famílias")
-    parser.add_argument("--output", type=Path, default=OUTPUT, help="Pasta de saída")
+    parser.add_argument(
+        "--check", action="store_true", help="Verify without rewriting files"
+    )
+    parser.add_argument("--source", type=Path, default=SOURCE, help="Family CSV")
+    parser.add_argument("--output", type=Path, default=OUTPUT, help="Output directory")
     args = parser.parse_args()
     try:
         samples = prepare(args.source)
@@ -147,8 +149,8 @@ def main() -> None:
         else:
             build(samples, args.output, args.source)
     except (OSError, ValueError) as error:
-        parser.exit(1, f"Falha na preparação dos dados: {error}\n")
-    print("Dados verificados em", args.output)
+        parser.exit(1, f"Data preparation failed: {error}\n")
+    print("Data verified in", args.output)
     print(pd.crosstab(samples["label"], samples["split"])[list(SPLITS)])
 
 

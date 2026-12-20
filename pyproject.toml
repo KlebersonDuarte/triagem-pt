@@ -1,7 +1,7 @@
 [project]
 name = "triagem-pt"
 version = "0.1.0"
-description = "Classificação de reclamações em português por assunto"
+description = "Brazilian Portuguese complaint classification by topic"
 requires-python = ">=3.11,<3.12"
 dependencies = [
     "matplotlib>=3.11.2",
@@ -19,7 +19,18 @@ build-backend = "uv_build"
 module-name = "triage"
 
 [dependency-groups]
-dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
+api = [
+    "fastapi>=0.168.3",
+    "pydantic>=2.14.4",
+    "scikit-learn>=1.9.1",
+    "skops>=0.16.0",
+    "uvicorn>=0.58.0",
+]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=8,<10",
+    "ruff>=0.11,<1",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

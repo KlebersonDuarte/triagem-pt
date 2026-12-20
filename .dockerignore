@@ -1,0 +1,6 @@
+*
+!pyproject.toml
+!uv.lock
+!src/triage/__init__.py
+!src/triage/api.py
+!src/triage/labels.py

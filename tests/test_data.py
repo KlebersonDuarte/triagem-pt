@@ -48,14 +48,14 @@ def test_order_independent_split(tmp_path, samples, families):
 @pytest.mark.parametrize(
     ("column", "value", "message"),
     [
-        ("family_id", "billing-02", "duplicado"),
-        ("family_id", "billing-1", "inválido"),
-        ("family_id", "access-99", "incompatível"),
-        ("label", "other", "categoria"),
-        ("text_a", "  ", "vazio"),
-        ("text_a", "...", "vazio"),
-        ("text_a", "..a", "vazio"),
-        ("text_b", "x" * 5001, "tamanho"),
+        ("family_id", "billing-02", "duplicated"),
+        ("family_id", "billing-1", "invalid"),
+        ("family_id", "access-99", "incompatible"),
+        ("label", "other", "category"),
+        ("text_a", "  ", "empty"),
+        ("text_a", "...", "empty"),
+        ("text_a", "..a", "empty"),
+        ("text_b", "x" * 5001, "length"),
     ],
 )
 def test_invalid_family(tmp_path, families, column, value, message):
@@ -73,17 +73,17 @@ def test_normalized_duplicates(tmp_path, families, other):
     families.loc[families["family_id"] == other, "text_a"] = "NAO  chegou!"
     source = tmp_path / "duplicates.csv"
     families.to_csv(source, index=False)
-    with pytest.raises(ValueError, match="duplicados"):
+    with pytest.raises(ValueError, match="duplicates"):
         prepare(source)
 
 
 def test_incomplete_source(tmp_path, families):
     source = tmp_path / "invalid.csv"
     families.drop(columns="text_a").to_csv(source, index=False)
-    with pytest.raises(ValueError, match="Colunas"):
+    with pytest.raises(ValueError, match="columns"):
         prepare(source)
     families.iloc[:-1].to_csv(source, index=False)
-    with pytest.raises(ValueError, match="20 famílias"):
+    with pytest.raises(ValueError, match="20 families"):
         prepare(source)
 
 
@@ -93,7 +93,7 @@ def test_repeatable_parquet_and_manifest(tmp_path, samples):
     build(prepare(SOURCE), tmp_path / "second")
     assert (tmp_path / "second" / "manifest.json").read_bytes() == original
     info = json.loads(original)
-    # Uma mudança nas amostras ou na divisão exige nova versão da base.
+    # Changing samples or split assignments requires a new dataset version.
     assert info["checksum"] == DATASET_CHECKSUM
     assert info["version"] == 1
     assert info["seed"] == 42
@@ -106,7 +106,7 @@ def test_repeatable_parquet_and_manifest(tmp_path, samples):
 def test_detects_modified_file(tmp_path, samples, filename):
     build(samples, tmp_path)
     (tmp_path / filename).write_bytes(b"{}")
-    with pytest.raises(ValueError, match="Manifesto"):
+    with pytest.raises(ValueError, match="Manifest"):
         verify(samples, tmp_path)
 
 
@@ -117,7 +117,7 @@ def test_detects_wrong_partition_even_with_updated_checksum(tmp_path, samples):
     (tmp_path / "manifest.json").write_text(
         json.dumps(manifest(samples, tmp_path)), encoding="utf-8"
     )
-    with pytest.raises(ValueError, match="partição train"):
+    with pytest.raises(ValueError, match="split train"):
         verify(samples, tmp_path)
 
 
@@ -133,12 +133,12 @@ def test_check_cli(tmp_path, monkeypatch, capsys):
     main()
     monkeypatch.setattr(sys, "argv", args + ["--check"])
     main()
-    assert "Dados verificados" in capsys.readouterr().out
+    assert "Data verified" in capsys.readouterr().out
     (tmp_path / "extra.parquet").touch()
     with pytest.raises(SystemExit) as extra:
         main()
     assert extra.value.code == 1
-    assert "inesperadas" in capsys.readouterr().err
+    assert "unexpected" in capsys.readouterr().err
 
 
 def test_failed_write_preserves_previous_files(tmp_path, samples, monkeypatch):
@@ -147,11 +147,11 @@ def test_failed_write_preserves_previous_files(tmp_path, samples, monkeypatch):
 
     def fail_on_validation(frame, path, **kwargs):
         if path.name == "validation.parquet":
-            raise OSError("Falha simulada")
+            raise OSError("Simulated failure")
         original(frame, path, **kwargs)
 
     monkeypatch.setattr(pd.DataFrame, "to_parquet", fail_on_validation)
-    with pytest.raises(OSError, match="simulada"):
+    with pytest.raises(OSError, match="Simulated"):
         build(samples.iloc[::-1], tmp_path)
     verify(samples, tmp_path)
     assert len(list(tmp_path.iterdir())) == 4
