@@ -72,6 +72,32 @@ The API accepts one string of 3 to 5000 characters after trimming. Send a regula
 
 The first three checks run independently of Docker. The last one sends the collection examples directly over HTTP to the running API, checks all five labels and validation failures, and measures 100 sequential requests after ten warmups. These examples are regression checks for the selected classifier. They are separate from the reserved evaluation data.
 
+## Follow GitHub Actions
+
+1. Open [Actions](https://github.com/KlebersonDuarte/triagem-pt/actions) and choose **TriagemPT CI/CD**. Select the run matching your branch and commit.
+2. Click **Validate, train and package**. Expand a step to see its live output. If it fails, open the first red step and read the last error before looking at skipped steps.
+3. Open **Summary** to compare validation macro F1 with the mean over five training folds. The winner must beat the frequency baseline and achieve at least 0.80 validation macro F1 on the synthetic dataset. This is a regression check. Production performance remains unknown.
+4. On a successful branch push or manual run, download **triagem-pt-api.zip** under **Artifacts** within three days. Pull requests run checks only. For a retry on the same commit use **Re-run jobs**. Manual dispatch requires the workflow to be present on the default branch.
+
+The [workflow](.github/workflows/ci.yml) uses a temporary Linux runner. It verifies the source, trains from the synthetic sample, reloads and exports the winning model, builds the Docker image and sends requests to the running container. The final test partition is never scored. The job does not contact your local MLflow server, deploy to production or change your running API.
+
+The ZIP contains just the API source, Docker configuration, dependency lock, Postman collection and this guide. To run it, extract into a new folder, copy the trusted `model/` directory exported from a full checkout of the same commit, then run `docker compose up -d --build --wait` with port 8000 available. Training and tests require the full checkout. The ZIP excludes the model, training data and MLflow database.
+
+With GitHub CLI authenticated, list the latest executions and follow one in PowerShell.
+
+```powershell
+gh run list --limit 5
+$runId = Read-Host 'GitHub Actions run ID'
+gh run watch $runId --exit-status
+gh run view $runId --log-failed
+```
+
+To reproduce the training gate locally, run the following after dataset preparation. Omit `--export-selected` to keep the existing local export unchanged. Use a fresh clone for a fully isolated run.
+
+```powershell
+.\.venv\Scripts\python.exe -m triage.train --min-f1 0.80 --export-selected
+```
+
 ## Data and training
 
 See the [annotation guide](data/README.md). The source has 100 distinct situations with two paraphrases each. The preparation step keeps each family together, checks normalized text hashes and writes a manifest with checksums, library versions and split distributions. The seed is 42. Use `--source` and `--output` for experiments on separate copies. Only the verified version is accepted for training.

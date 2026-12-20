@@ -1,0 +1,84 @@
+name: TriagemPT CI/CD
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: triagem-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Validate, train and package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      MLFLOW_ENABLE_TELEMETRY: "false"
+      MPLBACKEND: Agg
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - name: Check out the revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the locked Python environment
+        run: |
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install uv==0.14.0
+          "$RUNNER_TEMP/tools/bin/uv" sync --locked --group api
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+
+      - name: Lint and check formatting
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Run automated tests
+        run: python -m pytest -q --tb=short
+
+      - name: Prepare and verify the synthetic dataset
+        run: |
+          python -m triage.data
+          python -m triage.data --check
+
+      - name: Train, verify reloads and export the winning model
+        run: |
+          python -m triage.train --min-f1 0.80 --export-selected --report "$GITHUB_STEP_SUMMARY"
+
+      - name: Build and start the API
+        run: docker compose up --build --wait --wait-timeout 120
+
+      - name: Check live predictions and log privacy
+        run: |
+          python tests/smoke_api.py
+          docker compose logs api > "$RUNNER_TEMP/api.log"
+          if grep -Fq 'synthetic-privacy-check' "$RUNNER_TEMP/api.log"; then
+            echo "::error::The privacy marker appeared in API logs."
+            exit 1
+          fi
+
+      - name: Assemble the API delivery package
+        if: github.event_name != 'pull_request'
+        run: |
+          git archive --format=zip --output=triagem-pt-api.zip HEAD \
+            Dockerfile .dockerignore compose.yaml pyproject.toml uv.lock \
+            src/triage/__init__.py src/triage/api.py src/triage/labels.py \
+            postman/TriagemPT.postman_collection.json README.md
+          unzip -t triagem-pt-api.zip
+
+      - name: Deliver the model-free API package
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: triagem-pt-api.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 3
