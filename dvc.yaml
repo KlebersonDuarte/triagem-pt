@@ -1,0 +1,39 @@
+stages:
+  prepare:
+    cmd: python -m triage.data
+    deps:
+      - .python-version
+      - pyproject.toml
+      - uv.lock
+      - data/families.csv
+      - src/triage/__init__.py
+      - src/triage/data.py
+      - src/triage/labels.py
+    outs:
+      - data/processed/train.parquet:
+          persist: true
+      - data/processed/validation.parquet:
+          persist: true
+      - data/processed/test.parquet:
+          persist: true
+      - data/processed/manifest.json:
+          persist: true
+  train:
+    cmd: python -m triage.train --min-f1 0.80 --metrics metrics.json
+    deps:
+      - .python-version
+      - pyproject.toml
+      - uv.lock
+      - data/processed/train.parquet
+      - data/processed/validation.parquet
+      - data/processed/manifest.json
+      - src/triage/__init__.py
+      - src/triage/api.py
+      - src/triage/data.py
+      - src/triage/export.py
+      - src/triage/labels.py
+      - src/triage/train.py
+      - src/triage/training.py
+    metrics:
+      - metrics.json:
+          cache: false

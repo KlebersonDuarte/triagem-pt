@@ -1,0 +1,7 @@
+/.venv*/
+/mlruns/
+/mlartifacts/
+/model/
+/data/raw/
+/*.db*
+/.env*

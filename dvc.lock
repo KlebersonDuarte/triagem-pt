@@ -1,0 +1,110 @@
+schema: '2.0'
+stages:
+  prepare:
+    cmd: python -m triage.data
+    deps:
+    - path: .python-version
+      hash: md5
+      md5: e739fe08ac4ad15b891e93385e295a43
+      size: 8
+    - path: data/families.csv
+      hash: md5
+      md5: 656715d65ec7ea83630d60099e748fbf
+      size: 12158
+    - path: pyproject.toml
+      hash: md5
+      md5: 4f124f21acb56cec713b91656cbb9e20
+      size: 806
+    - path: src/triage/__init__.py
+      hash: md5
+      md5: c8a93210d8ad6852d5d6ef08d3694240
+      size: 53
+    - path: src/triage/data.py
+      hash: md5
+      md5: 0702565e0df45ed433109e1df37c094a
+      size: 6584
+    - path: src/triage/labels.py
+      hash: md5
+      md5: caefdf25cfbb82554223b00a251b877a
+      size: 202
+    - path: uv.lock
+      hash: md5
+      md5: a1c9c81232d545a830ec2449d9cbb66a
+      size: 199505
+    outs:
+    - path: data/processed/manifest.json
+      hash: md5
+      md5: 54595c3aaba560c880ca4dfebdd4ae95
+      size: 1450
+    - path: data/processed/test.parquet
+      hash: md5
+      md5: 50d52f8bfc3440d89cb08b3069a8be7d
+      size: 8815
+    - path: data/processed/train.parquet
+      hash: md5
+      md5: 41e9af53f2baa49712951d3bb8fb9289
+      size: 22535
+    - path: data/processed/validation.parquet
+      hash: md5
+      md5: f589d3b18a3a8fe1925ae6c766a1a742
+      size: 8765
+  train:
+    cmd: python -m triage.train --min-f1 0.80 --metrics metrics.json
+    deps:
+    - path: .python-version
+      hash: md5
+      md5: e739fe08ac4ad15b891e93385e295a43
+      size: 8
+    - path: data/processed/manifest.json
+      hash: md5
+      md5: 54595c3aaba560c880ca4dfebdd4ae95
+      size: 1450
+    - path: data/processed/train.parquet
+      hash: md5
+      md5: 41e9af53f2baa49712951d3bb8fb9289
+      size: 22535
+    - path: data/processed/validation.parquet
+      hash: md5
+      md5: f589d3b18a3a8fe1925ae6c766a1a742
+      size: 8765
+    - path: pyproject.toml
+      hash: md5
+      md5: 4f124f21acb56cec713b91656cbb9e20
+      size: 806
+    - path: src/triage/__init__.py
+      hash: md5
+      md5: c8a93210d8ad6852d5d6ef08d3694240
+      size: 53
+    - path: src/triage/api.py
+      hash: md5
+      md5: 86fac2e644912355578f002ee2a238a7
+      size: 5518
+    - path: src/triage/data.py
+      hash: md5
+      md5: 0702565e0df45ed433109e1df37c094a
+      size: 6584
+    - path: src/triage/export.py
+      hash: md5
+      md5: 1362338bb132b9a0751f5610afb38bcd
+      size: 2327
+    - path: src/triage/labels.py
+      hash: md5
+      md5: caefdf25cfbb82554223b00a251b877a
+      size: 202
+    - path: src/triage/train.py
+      hash: md5
+      md5: 15ab5faa5d956639d76f42267b506401
+      size: 7900
+    - path: src/triage/training.py
+      hash: md5
+      md5: 0f48165b9e2faf31928cfdb6207c1216
+      size: 3710
+    - path: uv.lock
+      hash: md5
+      md5: a1c9c81232d545a830ec2449d9cbb66a
+      size: 199505
+    outs:
+    - path: metrics.json
+      hash: md5
+      md5: 2b05b1d0e34573c0c67acbc3cb808ad4
+      size: 251

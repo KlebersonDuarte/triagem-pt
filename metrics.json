@@ -1,0 +1,14 @@
+{
+  "character": {
+    "cv_f1_mean": 0.685822,
+    "validation_f1_macro": 0.932867
+  },
+  "majority": {
+    "cv_f1_mean": 0.05,
+    "validation_f1_macro": 0.066667
+  },
+  "word": {
+    "cv_f1_mean": 0.609872,
+    "validation_f1_macro": 0.689615
+  }
+}

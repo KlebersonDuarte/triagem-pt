@@ -1,0 +1,8 @@
+*.py text eol=lf
+*.csv text eol=lf
+.python-version text eol=lf
+pyproject.toml text eol=lf
+uv.lock text eol=lf
+dvc.yaml text eol=lf
+dvc.lock text eol=lf
+metrics.json text eol=lf
