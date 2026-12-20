@@ -4,11 +4,12 @@ from hashlib import sha256
 import mlflow
 import pandas as pd
 import pytest
+from fastapi.testclient import TestClient
 from mlflow import MlflowClient
 
-from triage.api import load_model
+from triage.api import app, load_model
 from triage.data import DATASET_CHECKSUM, OUTPUT, SOURCE, build, prepare
-from triage.export import export_model
+from triage.export import export_model, rollback
 from triage.train import EXPERIMENT, RunResult, compare, select_run, write_metrics
 from triage.training import LABELS, candidates, evaluate, load_splits, select_candidate
 
@@ -151,5 +152,33 @@ def test_local_comparison_without_holdout(tmp_path, data_dir, monkeypatch):
             assert {"confusion_matrix.png", "confusion_matrix.json"} <= {
                 item.path for item in client.list_artifacts(run.info.run_id)
             }
+        folder = tmp_path / "model"
+        original = load_model(folder)[1]
+        with pytest.raises(ValueError, match="No previous"):
+            rollback(tmp_path, original.version)
+        other = "word" if best == "character" else "character"
+        export_model(tmp_path, results[other].run_id)
+        current = load_model(folder)[1]
+        assert current.name == other
+        with TestClient(app) as before:
+            assert before.get("/model/info").json()["version"] == current.version
+        export_model(tmp_path, results[other].run_id)
+        with pytest.raises(ValueError, match="changed"):
+            rollback(tmp_path, original.version)
+        artifact = folder / f"{original.version}.skops"
+        saved = artifact.read_bytes()
+        artifact.write_bytes(b"damaged")
+        with pytest.raises(ValueError, match="checksum"):
+            rollback(tmp_path, current.version)
+        assert load_model(folder)[1] == current
+        artifact.write_bytes(saved)
+        assert rollback(tmp_path, current.version) == original.version
+        assert load_model(folder)[1] == original
+        assert not (folder / "previous.json").exists()
+        with TestClient(app) as after:
+            assert after.get("/health").json()["model_ready"]
+            prediction = after.post("/predict", json={"text": "O pedido não chegou"})
+            assert prediction.json()["model_version"] == original.version
+            assert after.get("/metrics").json()["requests"] == 1
     finally:
         mlflow.set_tracking_uri(previous)

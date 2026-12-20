@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 
 from mlflow import MlflowClient
 
-from triage.api import load_model
+from triage.api import Metadata, load_model
 from triage.data import DATASET_CHECKSUM
 
 
@@ -49,13 +49,50 @@ def export_model(root: Path, run_id: str) -> None:
         pointer = stage / "metadata.json"
         pointer.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
         load_model(stage)
-        # Readers keep using the previous version until the pointer is replaced.
+        active = target / "metadata.json"
+        if active.exists():
+            _, current = load_model(target)
+            if current.version == model_id:
+                return
+            previous = stage / "previous.json"
+            previous.write_text(current.model_dump_json(), encoding="utf-8")
+            previous.replace(target / "previous.json")
         artifact.replace(target / artifact.name)
-        pointer.replace(target / pointer.name)
+        pointer.replace(active)
     print(f"Model exported to {target} ({model_id}).")
+
+
+def rollback(root: Path, expected_version: str) -> str:
+    folder = root / "model"
+    active = folder / "metadata.json"
+    current = Metadata.model_validate_json(active.read_bytes())
+    if current.version != expected_version:
+        raise ValueError(
+            "Active version changed. Check the deployment before retrying."
+        )
+    previous = folder / "previous.json"
+    if not previous.is_file():
+        raise ValueError("No previous verified export is available.")
+    _, restored = load_model(folder, pointer=previous.name)
+    if restored.version == current.version:
+        raise ValueError("Previous version is already active.")
+    previous.replace(active)
+    return restored.version
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("run_id", help="Local MLflow run ID")
-    export_model(Path.cwd(), parser.parse_args().run_id)
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("run_id", nargs="?", help="Local MLflow run ID")
+    action.add_argument(
+        "--rollback-from", metavar="VERSION", help="Expected active version"
+    )
+    args = parser.parse_args()
+    if args.rollback_from is not None:
+        try:
+            version = rollback(Path.cwd(), args.rollback_from)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        print(f"Restored {version}. Restart the API and check readiness.")
+    else:
+        export_model(Path.cwd(), args.run_id)
