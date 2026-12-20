@@ -1,6 +1,17 @@
 import pytest
 
 
+def test_tokenizer_preserves_local_vocabulary_and_case(tmp_path):
+    pytest.importorskip("torch")
+    from triage.bertimbau import load_tokenizer
+
+    vocab = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", "Entrega", "atrasada"]
+    (tmp_path / "vocab.txt").write_text("\n".join(vocab), encoding="utf-8")
+    tokenizer = load_tokenizer(tmp_path)
+    assert tokenizer("Entrega atrasada")["input_ids"] == [2, 5, 6, 3]
+    assert tokenizer("entrega")["input_ids"] == [2, 1, 3]
+
+
 def test_benchmark_rejects_invalid_run_id():
     pytest.importorskip("torch")
     from triage.bert_benchmark import benchmark
