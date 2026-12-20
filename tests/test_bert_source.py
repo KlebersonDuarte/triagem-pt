@@ -6,6 +6,23 @@ import pytest
 from triage import bert_source
 
 
+def test_checkpoint_digest_covers_tokenizer_and_weights(tmp_path):
+    path = tmp_path / "model.safetensors"
+    path.write_bytes(b"one")
+    original = bert_source.checkpoint_digest(tmp_path)
+    (tmp_path / "vocab.txt").write_bytes(b"tokens")
+    updated = bert_source.checkpoint_digest(tmp_path)
+    assert original != updated
+    path.write_bytes(b"two")
+    assert bert_source.checkpoint_digest(tmp_path) != updated
+
+
+def test_prediction_digest_detects_changed_order():
+    assert bert_source.prediction_digest(["access", "billing"]) != (
+        bert_source.prediction_digest(["billing", "access"])
+    )
+
+
 def test_offline_missing_or_altered_weights_fail_closed(tmp_path, monkeypatch):
     monkeypatch.setattr(
         bert_source, "FILES", {"weights.bin": sha256(b"ok").hexdigest()}

@@ -17,7 +17,14 @@ from transformers import (
     get_linear_schedule_with_warmup,
 )
 
-from triage.bert_source import BASE, MODEL, REVISION, prepare
+from triage.bert_source import (
+    BASE,
+    MODEL,
+    REVISION,
+    checkpoint_digest,
+    prediction_digest,
+    prepare,
+)
 from triage.data import OUTPUT, SEED
 from triage.train import EXPERIMENT, log_matrix, train_one
 from triage.training import LABELS, candidates, evaluate, load_splits
@@ -172,7 +179,14 @@ def train_bert(train, validation, tags, device):
         ).to(device)
         if predict(restored, inputs) != predicted:
             raise RuntimeError("Checkpoint reload changed predictions.")
-        mlflow.set_tags({"reload": "verified", "checkpoint": folder.as_posix()})
+        mlflow.set_tags(
+            {
+                "reload": "verified",
+                "checkpoint": folder.as_posix(),
+                "checkpoint_sha256": checkpoint_digest(folder),
+                "prediction_sha256": prediction_digest(predicted),
+            }
+        )
         print(
             f"BERTimbau macro F1 {metrics['f1_macro']:.4f}, "
             f"grouped CV {scores.mean():.4f}",
@@ -208,7 +222,12 @@ def main():
     }
     print("Comparison", tags["comparison_id"], flush=True)
     for name, model in candidates().items():
-        train_one(name, model, train, validation, tags)
+        run = train_one(name, model, train, validation, tags)
+        mlflow.MlflowClient().set_tag(
+            run.run_id,
+            "prediction_sha256",
+            prediction_digest(model.predict(validation["text"])),
+        )
     train_bert(train, validation, tags, torch.device("cuda"))
 
 

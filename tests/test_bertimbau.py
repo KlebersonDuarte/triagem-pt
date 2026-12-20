@@ -1,6 +1,14 @@
 import pytest
 
 
+def test_benchmark_rejects_invalid_run_id():
+    pytest.importorskip("torch")
+    from triage.bert_benchmark import benchmark
+
+    with pytest.raises(ValueError, match="Invalid local run"):
+        benchmark("../other")
+
+
 def test_tiny_bert_updates_weights_and_reloads(tmp_path):
     torch = pytest.importorskip("torch")
     from transformers import BertConfig, BertForSequenceClassification

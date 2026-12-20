@@ -1,6 +1,6 @@
 """Fetch only the pinned BERTimbau files and verify them before use."""
 
-from hashlib import file_digest
+from hashlib import file_digest, sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -16,6 +16,19 @@ FILES = {
         "cb1693767adef60abf23d9fde3996f0c1e6310afad103a2db94ad44854568955"
     ),
 }
+
+
+def checkpoint_digest(folder: Path) -> str:
+    digest = sha256()
+    for path in sorted(folder.iterdir()):
+        digest.update(path.name.encode())
+        with path.open("rb") as stream:
+            digest.update(file_digest(stream, "sha256").digest())
+    return digest.hexdigest()
+
+
+def prediction_digest(labels) -> str:
+    return sha256("\n".join(labels).encode()).hexdigest()
 
 
 def verify(path: Path) -> None:

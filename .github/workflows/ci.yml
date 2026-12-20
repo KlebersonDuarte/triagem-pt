@@ -45,7 +45,10 @@ jobs:
           ruff format --check .
 
       - name: Run automated tests
-        run: python -m pytest -q --tb=short
+        run: |
+          "$RUNNER_TEMP/tools/bin/uv" pip install --python .venv/bin/python -r bert-requirements.txt
+          python -c "import torch, transformers"
+          HF_HUB_OFFLINE=1 python -m pytest -q --tb=short
 
       - name: Rebuild the synthetic dataset with DVC
         run: |
