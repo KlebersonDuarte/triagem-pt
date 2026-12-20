@@ -23,6 +23,7 @@ jobs:
       MPLBACKEND: Agg
       OPENBLAS_NUM_THREADS: "1"
       OMP_NUM_THREADS: "1"
+      DVC_NO_ANALYTICS: "1"
     steps:
       - name: Check out the revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,6 +35,8 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/tools"
           "$RUNNER_TEMP/tools/bin/pip" install uv==0.14.0
           "$RUNNER_TEMP/tools/bin/uv" sync --locked --group api
+          UV_TOOL_BIN_DIR="$GITHUB_WORKSPACE/.venv/bin" "$RUNNER_TEMP/tools/bin/uv" tool install \
+            --python 3.11.18 --constraints dvc-requirements.txt dvc==3.67.1
           echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Lint and check formatting
@@ -44,14 +47,21 @@ jobs:
       - name: Run automated tests
         run: python -m pytest -q --tb=short
 
-      - name: Prepare and verify the synthetic dataset
+      - name: Rebuild the synthetic dataset with DVC
         run: |
-          python -m triage.data
+          dvc repro prepare
           python -m triage.data --check
 
       - name: Train, verify reloads and export the winning model
         run: |
-          python -m triage.train --min-f1 0.80 --export-selected --report "$GITHUB_STEP_SUMMARY"
+          python -m triage.train --min-f1 0.80 --metrics metrics.json --export-selected --report "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify DVC dependencies and training metrics
+        run: |
+          git ls-files --error-unmatch dvc.lock metrics.json
+          git diff --exit-code HEAD -- dvc.lock metrics.json
+          dvc status --json > "$RUNNER_TEMP/status.json"
+          jq -e 'length == 0' "$RUNNER_TEMP/status.json" || { cat "$RUNNER_TEMP/status.json"; exit 1; }
 
       - name: Build and start the API
         run: docker compose up --build --wait --wait-timeout 120
