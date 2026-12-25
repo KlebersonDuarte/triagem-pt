@@ -251,3 +251,7 @@ Start from the same pretrained encoder and a new classification head for each gr
 The local CPU benchmark verifies checkpoint contents and individual predictions. It measures one text at a time including tokenization on an i7-8700K with two PyTorch threads, ten warmups and six passes over all 30 validation texts. Timings exclude HTTP and process startup. Sizes use skops for TF-IDF, safetensors for BERT and a temporary state dictionary for INT8. They describe storage, not RAM usage. The dynamic INT8 variant quantizes linear layers only and has no separate grouped CV or deployed checkpoint. PyTorch marks this quantization API as deprecated. Revalidate it before upgrading.
 
 Keep the character model in the API. BERTimbau improved grouped CV, but both models classified 28 of 30 validation examples correctly. This small synthetic sample cannot establish production quality.
+
+## License
+
+The code is available under the [Apache License 2.0](LICENSE). You may use, change and share it, as long as you keep the license and the [credit to the author](NOTICE). The license also covers the synthetic dataset in [`data/`](data/README.md). BERTimbau is not part of this repository and keeps its own license.

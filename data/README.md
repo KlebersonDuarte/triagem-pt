@@ -1,6 +1,6 @@
 # Annotation guide
 
-Version 1 contains original synthetic examples in Brazilian Portuguese for demonstrating this project. No customer messages are included. Only the reviewed synthetic CSV and this guide belong in Git. Keep real records outside the checkout. No separate dataset license is granted.
+Version 1 contains original synthetic examples in Brazilian Portuguese for demonstrating this project. No customer messages are included. Only the reviewed synthetic CSV and this guide belong in Git. Keep real records outside the checkout. The dataset has the same Apache License 2.0 as the code.
 
 ## Choose the primary request
 
