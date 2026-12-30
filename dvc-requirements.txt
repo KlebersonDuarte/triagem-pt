@@ -27,7 +27,7 @@ distro==1.9.0
 dpath==2.2.0
 dulwich==1.2.22
 dvc==3.67.1
-dvc-data==3.18.3
+dvc-data==3.18.5
 dvc-http==2.32.0
 dvc-objects==5.3.1
 dvc-render==1.0.2
@@ -50,11 +50,11 @@ iterative-telemetry==0.0.10
 kombu==5.7.0
 markdown-it-py==4.4.0
 mdurl==0.1.2
+meteorjson==3.13.0 ; implementation_name == 'cpython'
 multidict==7.3.0
 networkx==3.6.1 ; python_full_version < '3.12'
 networkx==3.7 ; python_full_version >= '3.12'
 omegaconf==2.3.1
-orjson==3.13.0 ; implementation_name == 'cpython'
 packaging==26.4
 pathspec==1.1.1
 platformdirs==4.16.0
@@ -83,7 +83,7 @@ shortuuid==1.0.13
 shtab==1.14.2
 six==1.17.0
 smmap==5.0.3
-sqltrie==0.12.0
+sqltrie==0.13.0
 tabulate==0.10.0
 tomlkit==0.15.3
 tqdm==4.70.2
